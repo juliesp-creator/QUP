@@ -147,7 +147,7 @@ function cardHtml(raw, opts = {}) {
       <h3 class="card-title">${escHtml(c.name)} · ${c.age}세</h3>
       <div class="card-sub">${[c.job, c.residence].filter(Boolean).map(escHtml).join(' · ')}</div>
       <div class="badge-row" style="margin-top:10px;">
-        <span class="pixel-badge gray">[${escHtml(voucherLabel(c.voucher))}]</span>
+        ${voucherHtml(c.voucher)}
         ${relation ? `<span class="pixel-badge">주선자의 ${escHtml(relation)}</span>` : ''}
       </div>
       <div class="quote-box">${escHtml(c.comment)}</div>

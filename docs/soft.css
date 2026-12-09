@@ -135,3 +135,12 @@ body.soft .photo-badges .pixel-badge:not(.dark) { background: rgba(255,255,255,0
 body.soft .photo-count { position: absolute; right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(27,29,34,0.65); color: #fff; font-size: 12.5px; font-weight: 600; }
 body.soft .pixel-card > .card-title { font-size: 20px; margin: 0 0 2px; }
 body.soft .pixel-card > .card-sub { margin-bottom: 4px; }
+
+/* 보증 표시: 공동체(회사)와 LDAP 아이디를 나눠서 */
+body.soft .vt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+body.soft .vt-co { padding: 3px 10px; border-radius: 8px; background: var(--accent-soft); color: #5B5230; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+body.soft .vt-who { font-size: 14px; color: var(--muted); white-space: nowrap; }
+body.soft .vt-who b { color: var(--text); font-weight: 700; }
+/* 프로필 썸네일/대표 이미지: 가운데를 기준으로 자른다 */
+body.soft .card-photo img, body.soft .av img { object-fit: cover; object-position: center; }
+body.soft .photo-empty { display: flex; align-items: center; justify-content: center; }

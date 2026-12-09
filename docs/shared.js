@@ -158,3 +158,13 @@ function profilePhotoHtml(p, alt) {
     <svg viewBox="0 0 48 48" width="46%" fill="currentColor" aria-hidden="true"><circle cx="24" cy="18" r="8.5"/><path d="M7 44c0-9.6 7.6-15.5 17-15.5S41 34.4 41 44z"/></svg>
   </span>`;
 }
+
+// ------------------------------------------------------------
+// voucherHtml(v) — 보증 표시. 공동체(회사)와 LDAP 아이디를 따로 보여 준다. (julie.sp)
+//   v = { team: 공동체, name: LDAP 아이디 }  →  [카카오모빌리티]  jay.pl 크루 보증
+// ------------------------------------------------------------
+function voucherHtml(v) {
+  const x = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  v = v || {};
+  return `<span class="vt">${v.team ? `<span class="vt-co">${x(v.team)}</span>` : ''}<span class="vt-who">${v.name ? `<b>${x(v.name)}</b> ` : ''}크루 보증</span></span>`;
+}
