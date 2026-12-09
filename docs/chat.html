@@ -7,54 +7,532 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
   <link rel="stylesheet" href="shared.css" />
+  <style>
+    /* 이 화면 전용 스타일 (shared.css 토큰만 사용) */
+    .lv-stats { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--line); margin-top: 10px; background: var(--surface); }
+    .lv-stats div { padding: 6px 4px; text-align: center; font-size: 11px; color: var(--muted); }
+    .lv-stats div + div { border-left: 1.5px solid var(--line); }
+    .lv-stats strong { display: block; font-family: var(--font-pixel); font-size: 15px; color: var(--text); line-height: 1.3; white-space: nowrap; }
+    .lv-ph { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-family: var(--font-pixel); color: var(--muted); border: 1.5px dashed var(--soft-line); }
+
+    .chat-row { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+    .chat-row .pixel-avatar { width: 52px; height: 52px; }
+    .chat-row .last { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .unread { font-family: var(--font-pixel); font-size: 10px; background: var(--text); color: #fff; min-width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
+
+    .room-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .room-head .pixel-avatar { width: 48px; height: 48px; }
+    .room-head .card-sub { font-size: 12px; }
+
+    .steps { display: grid; grid-template-columns: repeat(5, 1fr); border: 1.5px solid var(--line); margin: 10px 0; }
+    .steps span { font-family: var(--font-pixel); font-size: 10px; text-align: center; padding: 6px 2px; color: var(--muted); white-space: nowrap; }
+    .steps span + span { border-left: 1px solid var(--soft-line); }
+    .steps span.on { background: var(--text); color: #fff; }
+    .steps span.cur { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+    .steps.ended span { color: var(--soft-line); background: var(--surface); }
+
+    .act-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px dashed var(--soft-line); font-size: 13px; }
+    .act-row .who { min-width: 0; }
+    .act-row .btns { display: flex; gap: 6px; flex: none; }
+    .act-row .done { font-family: var(--font-pixel); font-size: 12px; }
+    .act-row .wait { font-size: 12px; color: var(--muted); }
+
+    .chat-log { max-height: none; }
+    .chat-msg.system { align-self: center; max-width: 92%; text-align: center; background: var(--surface); border: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
+    .chat-msg.memo { border-left: 3px solid var(--line); }
+    .tpl-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+    .tpl-row::-webkit-scrollbar { display: none; }
+    .hint { font-size: 12px; color: var(--muted); margin: 6px 0; }
+
+    .share-preview { border: 1.5px solid var(--line); padding: 10px; background: var(--bg); font-size: 13px; white-space: pre-wrap; line-height: 1.5; max-height: 40dvh; overflow-y: auto; }
+    .share-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .share-btns .btn { text-decoration: none; }
+    .confirm-box { margin-top: 12px; border: 1.5px solid var(--line); padding: 10px; font-size: 13px; }
+    .lvup { text-align: center; }
+    .lvup .pixel-avatar { width: 96px; height: 96px; margin: 6px auto 14px; }
+    .link-btn { border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; padding: 10px 0; }
+  </style>
 </head>
 <body>
-  <!-- 담당: serina.de · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
+  <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). 아래 첫 스크립트는 주선자 채팅·레벨 로직(Cupid), 두 번째는 화면 -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
   <script>
+// ============================================================
+// 주선자 1:1 채팅 · 주선자 레벨 로직 (담당: serina.de)
+// - shared.js의 상태(chats, myFriends)와 data.js(INITIAL_CANDIDATES, LEVELS, AVATARS)를 그대로 쓴다.
+// - 채팅 객체에는 flow 필드만 덧붙인다. 기존 필드(partnerCrew, pairLabel, messages)는 그대로 둔다.
+// ============================================================
+
+const Cupid = (() => {
+  const STEPS = ['화살 도착', '크루 수락', '프로필 카드', '지인 의사', '소개 성사'];
+  // 상태 뱃지는 data.js STATUSES 4종에 맞춘다 (불발된 방은 지인이 다시 '탐색 중'으로 돌아간다)
+  const CHAT_STATUS = { arrow: '화살 도착', coord: '주선자 조율 중', done: '소개 성사', end: '탐색 중' };
+
+  // 상대 크루 평균 답장 시간(분) 목업. data.js에 필드가 생기면 그 값을 쓴다.
+  const MOCK_REPLY_MIN = { '기획팀 제이 크루': 48, '데이터팀 케빈 크루': 32, '디자인실 루나 크루': 15, '사업팀 민 크루': 130 };
+
+  // 내 지인에게 도착한 화살 (목업). 처음 한 번만 채팅방으로 열린다.
+  const INCOMING = [
+    { id: 'in_c1_m2', cid: 'c1', fid: 'm2', memo: '현우님 연구 얘기 들으면 지수가 엄청 좋아할 것 같아요. 둘 다 연락 템포가 빨라요.' },
+    { id: 'in_c3_m2', cid: 'c3', fid: 'm2', memo: '조용한 와인바 좋아하는 서연이랑 유머 감각 있는 현우님이 잘 맞을 것 같아요.' }
+  ];
+
+  const first = s => String(s || '').replace(/\s*\(.*\)\s*$/, '').split(' ')[0];
+  const now = () => Date.now();
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---------- 연결: 채팅 ↔ 지인 ↔ 크루 픽 ----------
+  const side = (ch, i) => first(((ch.pairLabel || '').split('↔')[i] || '').trim());
+  const friendOf = ch => myFriends.find(m => first(m.name) === side(ch, 0));
+  const partnerOf = ch => INITIAL_CANDIDATES.find(c => first(c.name) === side(ch, 1));
+  const genderOfFriend = m => /여성/.test(m?.meta || '') ? '여성' : /남성/.test(m?.meta || '') ? '남성' : '';
+  const crewLevelOf = ch => partnerOf(ch)?.crewLv || 1;
+  const crewReplyMin = ch => partnerOf(ch)?.crewReplyMin ?? MOCK_REPLY_MIN[ch.partnerCrew] ?? null;
+
+  function flowOf(ch) {
+    if (!ch.flow) {
+      if (ch.id === 'ch1') // 목업: 상대 크루가 이미 지인에게 물어봤고 관심 있다고 함
+        ch.flow = { dir: 'out', st: 'coord', cuMe: true, cuYou: true, cardMe: null, cardYou: 'kakao', me: null, you: true, unread: 0 };
+      else // 내가 쏜 화살(shared.js submitArrow로 생긴 방)
+        ch.flow = { dir: 'out', st: 'arrow', cuMe: true, cuYou: null, cardMe: null, cardYou: null, me: null, you: null, unread: 0 };
+    }
+    return ch.flow;
+  }
+
+  function save() { saveState('qup_bw_chats', chats); }
+
+  // 지인 카드의 상태 뱃지를 채팅 진행 상황에 맞춘다 (내 화살통 화면과 공유)
+  function statusOfFriend(m) {
+    const mine = chats.filter(ch => friendOf(ch)?.id === m.id).map(ch => flowOf(ch));
+    if (mine.some(f => f.st === 'done')) return '소개 성사';
+    if (mine.some(f => f.st === 'coord')) return '주선자 조율 중';
+    const arrived = mine.filter(f => f.st === 'arrow' && f.dir === 'in').length;
+    if (arrived) return '화살 도착';
+    return '탐색 중';
+  }
+  function syncFriends() {
+    myFriends.forEach(m => { m.status = statusOfFriend(m); });
+    saveState('qup_bw_my_friends', myFriends);
+  }
+
+  function seedIncoming() {
+    const done = loadState('qup_cupid_seeded', []);
+    let changed = false;
+    for (const a of INCOMING) {
+      if (done.includes(a.id) || chats.some(c => c.id === a.id)) continue;
+      const c = INITIAL_CANDIDATES.find(x => x.id === a.cid), m = myFriends.find(x => x.id === a.fid);
+      if (!c || !m) continue;
+      chats.push({
+        id: a.id, partnerCrew: c.crew.replace(' 보증', ''), pairLabel: `${first(m.name)} ↔ ${first(c.name)}`,
+        messages: [{ from: 'other', text: `[화살 메모] ${a.memo}`, ts: now() - 40 * 60e3 }],
+        flow: { dir: 'in', st: 'arrow', cuMe: null, cuYou: true, cardMe: null, cardYou: null, me: null, you: null, unread: 1 }
+      });
+      done.push(a.id); changed = true;
+    }
+    saveState('qup_cupid_seeded', done);
+    if (changed) save();
+  }
+
+  // ---------- 레벨 ----------
+  // 성사 = 양쪽 지인 수락으로 연락처 전달까지 간 방
+  // 상호 수락률 = 성사 / 양쪽 프로필 카드 전달까지 간 방
+  // 같은 크루 사이 반복 성사도 제한 없이 반영
+  function avgReplyMin() {
+    const diffs = [];
+    chats.forEach(ch => {
+      let wait = null;
+      (ch.messages || []).forEach(m => {
+        if (m.from === 'other' && m.ts && wait == null) wait = m.ts;
+        else if (m.from === 'mine' && m.ts && wait != null) { diffs.push((m.ts - wait) / 60e3); wait = null; }
+      });
+    });
+    return diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : null;
+  }
+  function stats() {
+    const fl = chats.map(flowOf);
+    const matches = fl.filter(f => f.st === 'done').length;
+    const base = fl.filter(f => f.cardMe && f.cardYou).length;
+    return { matches, base, rate: base ? Math.round(matches / base * 100) : 0, afters: fl.filter(f => f.after).length, wed: fl.filter(f => f.wed).length, reply: avgReplyMin() };
+  }
+  const RULES = [
+    () => true,
+    s => s.matches >= 1,
+    s => s.matches >= 3 && s.rate >= 30,
+    s => s.matches >= 7 && s.rate >= 45,
+    s => s.matches >= 15 && s.afters >= 3
+  ];
+  const NEEDS = [
+    null,
+    s => [['매칭 성사', s.matches, 1, '회']],
+    s => [['매칭 성사', s.matches, 3, '회'], ['상호 수락률', s.rate, 30, '%']],
+    s => [['매칭 성사', s.matches, 7, '회'], ['상호 수락률', s.rate, 45, '%']],
+    s => [['매칭 성사', s.matches, 15, '회'], ['애프터 후기', s.afters, 3, '건']]
+  ];
+  function level(s = stats()) {
+    let i = 0;
+    for (let k = 1; k < 5; k++) { if (RULES[k](s)) i = k; else break; }
+    if (s.wed) i = 5;
+    const next = i < 4 ? i + 1 : null;
+    const needs = next ? NEEDS[next](s) : [];
+    const pct = next ? Math.round(needs.reduce((a, [, v, g]) => a + Math.min(1, v / g), 0) / needs.length * 100) : 100;
+    return { i, num: i + 1, info: LEVELS[i], img: LEVELS[i].img || AVATARS[i + 1] || null, next, needs, pct, stats: s };
+  }
+  // 레벨이 올랐으면 새 레벨 정보를 돌려주고 기록한다
+  function checkLevelUp() {
+    const lv = level(), prev = loadState('qup_cupid_lv', 0);
+    saveState('qup_cupid_lv', Math.max(prev, lv.i));
+    return lv.i > prev ? lv : null;
+  }
+  const fmtMin = m => m == null ? '기록 없음' : m < 1 ? '1분 이내' : m < 60 ? `${Math.round(m)}분` : `${Math.floor(m / 60)}시간${Math.round(m % 60) ? ' ' + Math.round(m % 60) + '분' : ''}`;
+
+  // ---------- 진행 단계 ----------
+  function stepIndex(f) { // 끝난 단계 수 (0~5)
+    if (f.st === 'done') return 5;
+    if (!(f.cuMe && f.cuYou)) return 1;
+    if (!(f.cardMe && f.cardYou)) return 2;
+    return 3;
+  }
+  const timers = [];
+  const simmed = new Set(); // 이번 화면에서 이미 시뮬레이션을 건 방 (저장하지 않음)
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  function sys(ch, text) { ch.messages.push({ from: 'system', text, ts: now() }); }
+  function other(ch, text) { ch.messages.push({ from: 'other', text, ts: now() }); }
+
+  function commit(ch, onChange) { save(); syncFriends(); onChange && onChange(ch); }
+
+  // 상대 크루 쪽 진행 (목업 시뮬레이션)
+  function simulatePartner(ch, onChange) {
+    const f = flowOf(ch), p = partnerOf(ch), m = friendOf(ch);
+    if (f.st === 'end' || f.st === 'done') return;
+    if (f.cuMe && !f.cuYou && !simmed.has(ch.id + ':cu')) {
+      simmed.add(ch.id + ':cu');
+      later(() => { f.cuYou = true; f.st = 'coord'; other(ch, '화살 잘 받았어요! 저도 좋아요. 각자 지인한테 프로필 카드 보내볼까요?'); commit(ch, onChange); simulatePartner(ch, onChange); }, 2000);
+    }
+    if (f.cuMe && f.cuYou && !f.cardYou && !simmed.has(ch.id + ':card')) {
+      simmed.add(ch.id + ':card');
+      later(() => { f.cardYou = 'kakao'; sys(ch, `${ch.partnerCrew}님이 ${first(p?.name)}님께 ${first(m?.name)}님 프로필 카드를 보냈어요`); commit(ch, onChange); afterCards(ch, onChange); }, 2500);
+    }
+  }
+  function afterCards(ch, onChange) {
+    const f = flowOf(ch);
+    if (f.cardMe && f.cardYou && !f.cardsNoted) {
+      f.cardsNoted = true;
+      sys(ch, `양쪽 프로필 카드 전달 완료 · ${first(friendOf(ch)?.name)}님 답을 받으면 위에서 표시해 주세요`);
+      commit(ch, onChange);
+    }
+  }
+
+  function acceptArrow(ch, onChange) {
+    const f = flowOf(ch); f.cuMe = true; if (f.cuYou) f.st = 'coord';
+    sys(ch, '화살을 수락했어요 · 서로의 프로필 카드를 각자 지인에게 보내 주세요');
+    commit(ch, onChange); simulatePartner(ch, onChange);
+  }
+  function declineArrow(ch, onChange) {
+    const f = flowOf(ch); f.cuMe = false; f.st = 'end';
+    sys(ch, '화살을 정중히 거절했어요 · “이번엔 저희 쪽 사정으로 어려울 것 같아요. 관심 가져주셔서 감사해요.”로 전달돼요');
+    commit(ch, onChange);
+  }
+  function cardSent(ch, channel, onChange) {
+    const f = flowOf(ch); f.cardMe = channel;
+    sys(ch, `${channel === 'sms' ? '문자로' : '카카오톡으로'} ${first(friendOf(ch)?.name)}님께 ${first(partnerOf(ch)?.name)}님 프로필 카드를 보냈어요`);
+    commit(ch, onChange); afterCards(ch, onChange); simulatePartner(ch, onChange);
+  }
+  function decide(ch, yes, onChange) {
+    const f = flowOf(ch), m = friendOf(ch), p = partnerOf(ch);
+    if (!yes) {
+      f.me = false; f.st = 'end';
+      sys(ch, `${first(m?.name)}님의 거절 의사를 정중하게 전달했어요: “아쉽지만 이번엔 인연이 아닌 것 같아요. 좋은 분 소개해 주셔서 감사해요.”`);
+      return commit(ch, onChange);
+    }
+    f.me = true; sys(ch, `${first(m?.name)}님 수락을 상대 크루에게 알렸어요`); commit(ch, onChange);
+    if (f.you) return success(ch, onChange);
+    later(() => { f.you = true; other(ch, `${first(p?.name)}도 카드 보고 좋다고 했어요!`); commit(ch, onChange); success(ch, onChange); }, 2200);
+  }
+  function success(ch, onChange) {
+    const f = flowOf(ch), m = friendOf(ch), p = partnerOf(ch);
+    f.st = 'done';
+    const friendIsMale = genderOfFriend(m) === '남성';
+    const male = friendIsMale ? first(m?.name) : first(p?.name), female = friendIsMale ? first(p?.name) : first(m?.name);
+    sys(ch, `양쪽 모두 수락했어요 · ${male}님의 연락처를 ${female}님께 전달했어요`);
+    commit(ch, onChange);
+  }
+  function markAfter(ch, onChange) { const f = flowOf(ch); f.after = true; sys(ch, '애프터 성사 후기를 받았어요'); commit(ch, onChange); }
+
+  // ---------- 메시지 ----------
+  const CONTACT = /01[016789][-. ]?\d{3,4}[-. ]?\d{4}|카톡\s*아이디|카카오톡\s*id|kakao|인스타|insta|@[a-z0-9_.]{3,}/i;
+  const ANSWERS = [
+    [/성격|어떤 (편|사람)|mbti/i, '처음엔 조용한데 친해지면 분위기 메이커예요. 진짜 다정한 친구예요.'],
+    [/주말|취미|운동|러닝/, '주말엔 운동하고 맛집 찾아다니는 걸 좋아해요.'],
+    [/아침|저녁|야근|퇴근/, '아침형이에요. 야근은 거의 없는 편이에요.'],
+    [/연락|연애|이상형/, '연락은 자주보다 꾸준히 파예요. 일상 공유하는 걸 좋아해요.'],
+    [/인사|연락드려요|반가/, '안녕하세요! 반가워요. 편하게 물어보세요.']
+  ];
+  // 반환값: 'blocked' | 'sent'
+  function send(ch, text, onChange) {
+    if (CONTACT.test(text)) { sys(ch, '연락처·SNS 계정은 보낼 수 없어요. 양쪽 지인이 모두 수락하면 앱이 연락처를 전달해요.'); commit(ch, onChange); return 'blocked'; }
+    ch.messages.push({ from: 'mine', text, ts: now() }); commit(ch, onChange);
+    const a = ANSWERS.find(([re]) => re.test(text));
+    later(() => { other(ch, a ? a[1] : '좋은 질문이네요! 지인한테 물어보고 알려드릴게요.'); commit(ch, onChange); }, 1600);
+    return 'sent';
+  }
+  function templates(ch) {
+    const m = friendOf(ch), p = partnerOf(ch), mn = first(m?.name), pn = first(p?.name);
+    return [
+      ['첫 인사', `안녕하세요~ ${pn}님 프로필 보고 연락드려요. 저는 ${mn} 지인 주선자예요.`],
+      ['내 지인 소개', `${mn}는 “${m?.quote || ''}” 이런 친구예요. ${pn}님이랑 잘 맞을 것 같아요!`],
+      ['성격', `${pn}님은 처음 만나면 어떤 편이세요? 성격을 한마디로 표현하면 궁금해요.`],
+      ['취미', `${pn}님은 주말에 주로 뭐 하면서 보내세요?`],
+      ['연애관', `${pn}님은 연락 스타일이나 연애할 때 중요하게 보는 게 있을까요?`],
+      ['카드 보내기 전', '이야기 나눠보니 두 분 잘 맞을 것 같아요! 각자 지인한테 프로필 카드 보내볼까요?']
+    ];
+  }
+
+  // ---------- 프로필 카드 공유 (복사 방식) ----------
+  function cardText(ch) {
+    const m = friendOf(ch), p = partnerOf(ch);
+    const url = new URL('feed.html', location.href).href;
+    return `[큡] ${first(m?.name)}! 소개해주고 싶은 분이 있어.\n\n${first(p?.name)} · ${p?.age}세 · ${p?.job} · ${p?.region}\n“${p?.quote}”\n${(p?.tags || []).map(t => '#' + t).join(' ')}\n[${p?.crew}]\n\n프로필 카드 보기: ${url}\n\n보고 마음이 생기면 나한테 알려줘 :)`;
+  }
+  const smsHref = body => (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'sms:&body=' : 'sms:?body=') + encodeURIComponent(body);
+  async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }
+
+  function reset() {
+    timers.forEach(clearTimeout);
+    chats = INITIAL_CHATS.map(c => JSON.parse(JSON.stringify(c)));
+    saveState('qup_cupid_seeded', []); saveState('qup_cupid_lv', 0);
+    save(); seedIncoming(); syncFriends();
+  }
+
+  return {
+    STEPS, CHAT_STATUS, esc, first, flowOf, friendOf, partnerOf, genderOfFriend, crewLevelOf, crewReplyMin, fmtMin,
+    seedIncoming, syncFriends, statusOfFriend, stats, level, checkLevelUp, stepIndex,
+    acceptArrow, declineArrow, cardSent, decide, markAfter, simulatePartner, send, templates, cardText, smsHref, copy, reset
+  };
+})();
+  </script>
+  <script>
     mountShell('chat');
 
-    // ===== 주선자 채팅 =====
-    // 상대 크루가 화살을 받으면 1:1 채팅방이 열린다.
-    // TODO(담당자): 양쪽 지인 의사 확인 단계 → 확인 후 남자 → 여자 순서로 연락처 전달 흐름
-    function sendChatMsg(chatId) {
-      const input = document.getElementById('chat-input-' + chatId);
-      const text = input.value.trim();
-      if (!text) return;
-      const target = chats.find(c => c.id === chatId);
-      if (!target) return;
-      target.messages.push({ from: 'mine', text });
-      saveState('qup_bw_chats', chats);
-      rerender();
+    // ===== 주선자 1:1 채팅 + 주선자 레벨 (담당: serina.de) =====
+    const E = Cupid.esc, F = Cupid.first;
+    let openId = new URLSearchParams(location.search).get('id');
+    let pendingTpl = null;
+
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="sheet-backdrop" id="card-sheet">
+        <div class="sheet">
+          <div class="sheet-title"><span id="card-title">프로필 카드 보내기</span><button class="close-btn" onclick="closeSheet('card-sheet')">X</button></div>
+          <div class="hint" id="card-hint"></div>
+          <div class="share-preview" id="card-preview"></div>
+          <div id="card-actions">
+            <div class="share-btns">
+              <button class="btn" onclick="shareCopy('kakao')">카카오톡용 복사</button>
+              <a class="btn btn-dark" id="sms-link" href="#" onclick="shareSms()">문자 앱 열기</a>
+            </div>
+            <div class="hint">카카오톡은 복사한 메시지를 지인 대화방에 붙여넣어 보내요. 문자는 받는 사람을 내 연락처에서 고르면 돼요.</div>
+          </div>
+          <div class="confirm-box" id="card-confirm" hidden>
+            <div id="card-confirm-text" style="margin-bottom:10px;"></div>
+            <div class="share-btns"><button class="btn" onclick="confirmCard(false)">아직이요</button><button class="btn btn-dark" onclick="confirmCard(true)">보냈어요</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="sheet-backdrop" id="lvup-sheet">
+        <div class="sheet lvup">
+          <div class="sheet-title"><span>LEVEL UP</span><button class="close-btn" onclick="closeSheet('lvup-sheet')">X</button></div>
+          <div id="lvup-body"></div>
+          <button class="btn btn-dark" style="width:100%;" onclick="closeSheet('lvup-sheet')">좋아요</button>
+        </div>
+      </div>`);
+
+    function avatarHtml(lvNum) {
+      const img = AVATARS[lvNum];
+      return `<div class="pixel-avatar">${img ? `<img src="${img}" alt="Lv.${lvNum} 주선자 캐릭터" />` : `<div class="lv-ph">${lvNum > 5 ? '?' : lvNum}</div>`}<span class="avatar-tag">Lv.${lvNum > 5 ? '?' : lvNum}</span></div>`;
+    }
+
+    function onChange() {
+      renderPage();
+      const up = Cupid.checkLevelUp();
+      if (up) {
+        document.getElementById('lvup-body').innerHTML = `${avatarHtml(up.num)}
+          <div class="badge-row" style="justify-content:center;"><span class="pixel-badge dark">${up.info.lv}</span></div>
+          <div class="card-title">${up.info.name} (${up.info.alias})</div>
+          <div class="quote-box" style="text-align:left;">새 혜택: ${up.info.perk}<br>아이템: ${up.info.item}</div>`;
+        document.getElementById('lvup-sheet').classList.add('open');
+      }
+    }
+
+    function go(id) {
+      openId = id; pendingTpl = null;
+      history.replaceState(null, '', id ? `?id=${encodeURIComponent(id)}` : location.pathname);
+      const ch = chats.find(c => c.id === id);
+      if (ch) { Cupid.flowOf(ch).unread = 0; saveState('qup_bw_chats', chats); Cupid.simulatePartner(ch, onChange); }
+      renderPage(); window.scrollTo(0, 0);
+    }
+
+    // ---------- 레벨 카드 ----------
+    function levelHtml() {
+      const lv = Cupid.level(), s = lv.stats;
+      return `
+        <div class="section-head"><h2 class="section-title">내 주선자 레벨</h2><a class="section-sub" href="my.html">레벨표 보기 &gt;</a></div>
+        <div class="lv-card">
+          ${avatarHtml(lv.num)}
+          <div style="flex:1; min-width:0;">
+            <div class="badge-row"><span class="pixel-badge dark">${lv.info.lv}</span><span class="pixel-badge">${lv.info.alias}</span></div>
+            <div class="card-title">${lv.info.name}</div>
+            <div class="lv-bar"><i style="width:${lv.pct}%"></i></div>
+            <div class="lv-line">${lv.next ? `다음 ${LEVELS[lv.next].lv}까지 · ` + lv.needs.map(([n, v, g, u]) => `${n} ${v}${u} / ${g}${u}`).join(' · ') : '최고 레벨 달성'}</div>
+          </div>
+        </div>
+        <div class="lv-stats">
+          <div>매칭 성사<strong>${s.matches}회</strong></div>
+          <div>상호 수락률<strong>${s.base ? s.rate + '%' : '—'}</strong></div>
+          <div>평균 답장<strong>${Cupid.fmtMin(s.reply)}</strong></div>
+        </div>`;
+    }
+
+    // ---------- 채팅 목록 ----------
+    function listHtml() {
+      const rows = chats.map(ch => {
+        const f = Cupid.flowOf(ch), last = ch.messages[ch.messages.length - 1];
+        return `
+          <div class="pixel-card"><button class="chat-row" style="border:0;background:none;padding:0;" onclick="go('${E(ch.id)}')">
+            ${avatarHtml(Cupid.crewLevelOf(ch))}
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; justify-content:space-between; gap:6px; align-items:center;">
+                <strong style="font-family:var(--font-pixel); font-size:13px;">${E(ch.partnerCrew)}</strong>
+                ${f.unread ? `<span class="unread">${f.unread}</span>` : ''}
+              </div>
+              <div class="badge-row" style="margin:4px 0;">
+                ${statusBadge(Cupid.CHAT_STATUS[f.st])}
+                <span class="pixel-badge gray">${E(ch.pairLabel)}</span>
+              </div>
+              <div class="last">${E(last ? last.text : '')}</div>
+            </div>
+          </button></div>`;
+      }).join('');
+      return `
+        ${levelHtml()}
+        <div class="section-head"><h2 class="section-title">주선자 1:1 채팅</h2><span class="section-sub">화살이 오면 방이 열려요</span></div>
+        ${rows || `<div class="empty-state"><div class="card-title">아직 채팅이 없어요</div><div class="card-sub">크루 픽에서 화살을 쏘거나, 내 지인에게 화살이 도착하면 여기에 열려요.</div></div>`}
+        <button class="link-btn" onclick="resetDemo()">채팅 목업 처음 상태로 되돌리기</button>`;
+    }
+
+    // ---------- 채팅방 ----------
+    function actRow(who, right) { return `<div class="act-row"><span class="who">${who}</span>${right}</div>`; }
+    const done = t => `<span class="done">✓ ${t}</span>`, wait = t => `<span class="wait">${t}</span>`;
+    const btns = list => `<span class="btns">${list.map(([fn, label, dark]) => `<button class="btn btn-sm ${dark ? 'btn-dark' : ''}" onclick="${fn}">${label}</button>`).join('')}</span>`;
+
+    function flowHtml(ch) {
+      const f = Cupid.flowOf(ch), m = Cupid.friendOf(ch), p = Cupid.partnerOf(ch), d = Cupid.stepIndex(f);
+      const mn = E(F(m?.name)), pn = E(F(p?.name));
+      let rows = '';
+      if (f.st === 'end') rows = actRow('이 소개는 종료됐어요', wait('소개 불발'));
+      else if (d === 1) rows =
+        actRow(f.dir === 'in' ? '받은 화살 수락' : '내가 보낸 화살', f.cuMe ? done(f.dir === 'in' ? '수락' : '보냄') : btns([[`act('acceptArrow')`, '화살 수락', 1], [`act('declineArrow')`, '거절']])) +
+        actRow(`${E(ch.partnerCrew)}`, f.cuYou ? done(f.dir === 'in' ? '화살 보냄' : '수락') : wait('확인 중'));
+      else if (d === 2) rows =
+        actRow(`${pn}님 카드를 ${mn}님께`, f.cardMe ? done(f.cardMe === 'sms' ? '문자 전송' : '카카오톡 전송') : btns([[`openCardSheet()`, '프로필 카드 보내기', 1]])) +
+        actRow(`${E(ch.partnerCrew)} → ${pn}님`, f.cardYou ? done('카드 전송') : wait('카드 보내는 중'));
+      else if (d === 3) rows =
+        actRow(`${mn}님 의사`, f.me ? done('수락') : btns([[`act('decide', true)`, '수락했어요', 1], [`act('decide', false)`, '거절했어요']])) +
+        actRow(`${pn}님 의사`, f.you ? done('수락') : wait('상대 크루가 확인 중'));
+      else {
+        const male = Cupid.genderOfFriend(m) === '남성';
+        rows = actRow('연락처 전달', done(`${male ? mn : pn} → ${male ? pn : mn}`)) +
+          actRow('애프터 후기', f.after ? done('받음') : btns([[`act('markAfter')`, '후기 받았어요']]));
+      }
+      return `
+        <div class="pixel-card">
+          <div style="display:flex; justify-content:space-between; gap:8px; font-size:13px;">
+            <span>내 지인 <strong>${mn}</strong> ${E(Cupid.genderOfFriend(m))}</span><span>↔</span>
+            <span><strong>${pn}</strong> ${E(p?.gender || '')} · ${E(p?.age ?? '')}세</span>
+          </div>
+          <div class="steps ${f.st === 'end' ? 'ended' : ''}">${Cupid.STEPS.map((l, k) => `<span class="${k < d ? 'on' : k === d ? 'cur' : ''}">${l}</span>`).join('')}</div>
+          ${rows}
+        </div>`;
+    }
+
+    function roomHtml(ch) {
+      const lvNum = Cupid.crewLevelOf(ch), lvInfo = LEVELS[lvNum - 1], f = Cupid.flowOf(ch);
+      const nextTpl = Cupid.templates(ch).findIndex(([k, t]) => !ch.messages.some(m => m.text === t));
+      return `
+        <button class="btn btn-sm" onclick="go(null)" style="margin-bottom:12px;">&lt; 채팅 목록</button>
+        <div class="room-head">
+          ${avatarHtml(lvNum)}
+          <div style="min-width:0;">
+            <div class="card-title" style="font-size:14px;">${E(ch.partnerCrew)}</div>
+            <div class="card-sub">${lvInfo.lv} ${lvInfo.name} · 평균 답장 ${Cupid.fmtMin(Cupid.crewReplyMin(ch))}</div>
+          </div>
+        </div>
+        ${flowHtml(ch)}
+        <div class="chat-log">
+          ${ch.messages.map(m => `<div class="chat-msg ${m.from === 'system' ? 'system' : m.from} ${/^\[화살 메모\]/.test(m.text) ? 'memo' : ''}">${E(m.text)}</div>`).join('')}
+        </div>
+        ${f.st === 'end' ? '' : `
+        <div class="hint">추천 질문 · 누르면 입력창에 채워져요</div>
+        <div class="tpl-row">${Cupid.templates(ch).map(([k], i) => `<button class="chip ${i === nextTpl ? 'active' : ''}" onclick="useTpl(${i})">${k}</button>`).join('')}</div>
+        <div class="chat-input-row">
+          <input type="text" class="input" id="room-input" placeholder="상대 크루에게 메시지" onkeydown="if(event.key==='Enter' && !event.isComposing) sendRoom()" />
+          <button class="btn btn-dark btn-sm" onclick="sendRoom()">전송</button>
+        </div>`}`;
     }
 
     function renderPage() {
-      document.getElementById('app-main').innerHTML = `
-        <div class="section-head">
-          <h2 class="section-title">주선자 1:1 채팅</h2>
-          <span class="section-sub">크루 간 조율</span>
-        </div>
-        ${chats.map(ch => `
-          <div class="pixel-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <strong style="font-family:var(--font-pixel); font-size:13px;">${ch.partnerCrew}</strong>
-              <span class="pixel-badge">${ch.pairLabel}</span>
-            </div>
-            <div class="chat-log">
-              ${ch.messages.map(msg => `<div class="chat-msg ${msg.from}">${msg.text}</div>`).join('')}
-            </div>
-            <div class="chat-input-row">
-              <input type="text" class="input" id="chat-input-${ch.id}" placeholder="크루에게 답장 남기기" onkeydown="if(event.key==='Enter') sendChatMsg('${ch.id}')" />
-              <button class="btn btn-dark btn-sm" onclick="sendChatMsg('${ch.id}')">전송</button>
-            </div>
-            <div class="quote-box" style="margin:12px 0 0;">
-              <strong>연락처 전달</strong><br/>
-              <span style="color:var(--muted);">양쪽 지인의 의사를 확인한 뒤 남자 → 여자 순서로 연락처를 전달합니다. (구현 예정)</span>
-            </div>
-          </div>`).join('')}`;
+      const ch = openId && chats.find(c => c.id === openId);
+      document.getElementById('app-main').innerHTML = ch ? roomHtml(ch) : listHtml();
     }
-    renderPage();
+
+    // ---------- 동작 ----------
+    const current = () => chats.find(c => c.id === openId);
+    function act(name, arg) { const ch = current(); if (!ch) return; arg === undefined ? Cupid[name](ch, onChange) : Cupid[name](ch, arg, onChange); }
+    function useTpl(i) { const t = Cupid.templates(current())[i]; const el = document.getElementById('room-input'); el.value = t[1]; el.focus(); }
+    function sendRoom() {
+      const el = document.getElementById('room-input'), v = el.value.trim();
+      if (!v) return;
+      if (Cupid.send(current(), v, onChange) === 'blocked') showToast('연락처는 보낼 수 없어요');
+    }
+
+    function openCardSheet() {
+      const ch = current(), text = Cupid.cardText(ch);
+      document.getElementById('card-title').textContent = `${F(Cupid.friendOf(ch)?.name)}님께 프로필 카드 보내기`;
+      document.getElementById('card-hint').textContent = `${F(Cupid.partnerOf(ch)?.name)}님 프로필 카드를 내 지인에게 보내요. 사진은 매칭 후 공개라 넣지 않아요.`;
+      document.getElementById('card-preview').textContent = text;
+      document.getElementById('sms-link').href = Cupid.smsHref(text);
+      document.getElementById('card-actions').hidden = false;
+      document.getElementById('card-confirm').hidden = true;
+      document.getElementById('card-sheet').classList.add('open');
+    }
+    let shareChannel = 'kakao';
+    function askConfirm(msg) {
+      document.getElementById('card-confirm-text').textContent = msg;
+      document.getElementById('card-actions').hidden = true;
+      document.getElementById('card-confirm').hidden = false;
+    }
+    async function shareCopy() {
+      shareChannel = 'kakao';
+      const ok = await Cupid.copy(Cupid.cardText(current()));
+      askConfirm(ok ? '복사했어요. 카카오톡 지인 대화방에 붙여넣어 보낸 뒤 알려주세요.' : '복사가 막혀 있어요. 위 미리보기 문장을 길게 눌러 복사해 주세요.');
+    }
+    function shareSms() {
+      shareChannel = 'sms';
+      Cupid.copy(Cupid.cardText(current()));
+      setTimeout(() => askConfirm('문자 앱을 열었어요. 열리지 않으면 복사된 메시지를 붙여넣어 주세요.'), 300);
+    }
+    function confirmCard(sent) {
+      if (!sent) { document.getElementById('card-actions').hidden = false; document.getElementById('card-confirm').hidden = true; return; }
+      closeSheet('card-sheet');
+      Cupid.cardSent(current(), shareChannel, onChange);
+      showToast('프로필 카드 전송을 기록했어요');
+    }
+    function resetDemo() { Cupid.reset(); openId = null; renderPage(); showToast('채팅 목업을 처음 상태로 되돌렸어요'); }
+
+    // 시작: 도착한 화살을 채팅방으로 열고, 지인 상태를 맞춘다
+    Cupid.seedIncoming();
+    Cupid.syncFriends();
+    saveState('qup_cupid_lv', Math.max(loadState('qup_cupid_lv', 0), Cupid.level().i));
+    go(openId && chats.some(c => c.id === openId) ? openId : null);
   </script>
 </body>
 </html>
