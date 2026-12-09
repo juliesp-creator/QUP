@@ -73,11 +73,10 @@ const Cupid = (() => {
   // 상대 크루 평균 답장 시간(분) 목업. data.js에 필드가 생기면 그 값을 쓴다.
   const MOCK_REPLY_MIN = { '기획팀 제이 크루': 48, '데이터팀 케빈 크루': 32, '디자인실 루나 크루': 15, '사업팀 민 크루': 130 };
 
-  // 내 지인에게 도착한 화살 (목업). 처음 한 번만 채팅방으로 열린다.
-  const INCOMING = [
-    { id: 'in_c1_m2', cid: 'c1', fid: 'm2', memo: '현우님 연구 얘기 들으면 지수가 엄청 좋아할 것 같아요. 둘 다 연락 템포가 빨라요.' },
-    { id: 'in_c3_m2', cid: 'c3', fid: 'm2', memo: '조용한 와인바 좋아하는 서연이랑 유머 감각 있는 현우님이 잘 맞을 것 같아요.' }
-  ];
+  // 내 지인에게 도착한 화살은 data.js의 INCOMING_ARROWS(홈 알림과 같은 목록)를 쓴다.
+  // 화살 하나 = 채팅방 하나. 처음 한 번만 채팅방으로 열린다. chat.html?id=<화살 id>로 바로 열 수 있다.
+  const INCOMING = typeof INCOMING_ARROWS !== 'undefined' ? INCOMING_ARROWS : [];
+  const agoMs = t => { const m = String(t || '').match(/(\d+)\s*(분|시간|일)/); return m ? m[1] * { 분: 60e3, 시간: 3600e3, 일: 86400e3 }[m[2]] : 30 * 60e3; };
 
   const first = s => String(s || '').replace(/\s*\(.*\)\s*$/, '').split(' ')[0];
   const now = () => Date.now();
@@ -102,6 +101,7 @@ const Cupid = (() => {
   }
 
   function save() { saveState('qup_bw_chats', chats); }
+  const findChat = id => id ? chats.find(c => c.id === id || c.arrowId === id) : null;
 
   // 지인 카드의 상태 뱃지를 채팅 진행 상황에 맞춘다 (내 화살통 화면과 공유)
   function statusOfFriend(m) {
@@ -121,14 +121,21 @@ const Cupid = (() => {
     const done = loadState('qup_cupid_seeded', []);
     let changed = false;
     for (const a of INCOMING) {
-      if (done.includes(a.id) || chats.some(c => c.id === a.id)) continue;
-      const c = INITIAL_CANDIDATES.find(x => x.id === a.cid), m = myFriends.find(x => x.id === a.fid);
-      if (!c || !m) continue;
-      chats.push({
-        id: a.id, partnerCrew: c.crew.replace(' 보증', ''), pairLabel: `${first(m.name)} ↔ ${first(c.name)}`,
-        messages: [{ from: 'other', text: `[화살 메모] ${a.memo}`, ts: now() - 40 * 60e3 }],
-        flow: { dir: 'in', st: 'arrow', cuMe: null, cuYou: true, cardMe: null, cardYou: null, me: null, you: null, unread: 1 }
-      });
+      if (done.includes(a.id) || findChat(a.id)) continue;
+      const pairLabel = `${first(a.forFriend)} ↔ ${first(a.candidate)}`;
+      const memo = { from: 'other', text: `[화살 메모] ${a.memo}`, ts: now() - agoMs(a.time) };
+      // 같은 크루·같은 조합의 방이 이미 있으면(목업 ch1) 그 방이 이 화살의 방이다
+      const same = chats.find(c => c.partnerCrew === a.fromCrew && c.pairLabel === pairLabel);
+      if (same) {
+        same.arrowId = a.id;
+        if (!same.messages.some(x => x.text === memo.text)) same.messages.unshift(memo);
+        flowOf(same).dir = 'in';
+      } else {
+        chats.push({
+          id: a.id, arrowId: a.id, partnerCrew: a.fromCrew, pairLabel, messages: [memo],
+          flow: { dir: 'in', st: 'arrow', cuMe: null, cuYou: true, cardMe: null, cardYou: null, me: null, you: null, unread: 1 }
+        });
+      }
       done.push(a.id); changed = true;
     }
     saveState('qup_cupid_seeded', done);
@@ -307,7 +314,7 @@ const Cupid = (() => {
 
   return {
     STEPS, CHAT_STATUS, esc, first, flowOf, friendOf, partnerOf, genderOfFriend, crewLevelOf, crewReplyMin, fmtMin,
-    seedIncoming, syncFriends, statusOfFriend, stats, level, checkLevelUp, stepIndex,
+    findChat, seedIncoming, syncFriends, statusOfFriend, stats, level, checkLevelUp, stepIndex,
     acceptArrow, declineArrow, cardSent, decide, markAfter, simulatePartner, send, templates, cardText, smsHref, copy, reset
   };
 })();
@@ -366,9 +373,9 @@ const Cupid = (() => {
     }
 
     function go(id) {
-      openId = id; pendingTpl = null;
-      history.replaceState(null, '', id ? `?id=${encodeURIComponent(id)}` : location.pathname);
-      const ch = chats.find(c => c.id === id);
+      const ch = Cupid.findChat(id);
+      openId = ch ? ch.id : null; pendingTpl = null;
+      history.replaceState(null, '', ch ? `?id=${encodeURIComponent(ch.id)}` : location.pathname);
       if (ch) { Cupid.flowOf(ch).unread = 0; saveState('qup_bw_chats', chats); Cupid.simulatePartner(ch, onChange); }
       renderPage(); window.scrollTo(0, 0);
     }
@@ -538,7 +545,7 @@ const Cupid = (() => {
     Cupid.seedIncoming();
     Cupid.syncFriends();
     saveState('qup_cupid_lv', Math.max(loadState('qup_cupid_lv', 0), Cupid.level().i));
-    go(openId && chats.some(c => c.id === openId) ? openId : null);
+    go(openId);
   </script>
 </body>
 </html>
