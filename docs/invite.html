@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <title>큡(Qup) · 소개 의사 확인</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    /* 이 화면 전용 (공통 토큰만 사용) */
+    .sim { border: 1.5px dashed var(--line); background: var(--surface); padding: 12px 14px; margin-bottom: 18px; }
+    .sim-row { margin-top: 10px; }
+    .sim-row .field-label { margin: 0 0 5px; }
+    .sim .filter-row { padding-bottom: 0; flex-wrap: wrap; }
+    .phone { border: 2px solid var(--line); background: var(--surface); padding: 18px 16px; }
+    .photo-box { aspect-ratio: 4 / 3; background: var(--sub); border: 1.5px solid var(--soft-line); display: flex; align-items: center; justify-content: center;
+                 font-family: var(--font-pixel); font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+    .notice { text-align: center; padding: 28px 12px; background: var(--bg); border: 1.5px solid var(--soft-line); }
+    .notice h3 { font-family: var(--font-pixel); font-size: 16px; margin: 0 0 6px; }
+    .notice p { margin: 0; color: var(--muted); font-size: 13px; }
+    .contact-box { border: 2px solid var(--line); padding: 14px; margin-top: 12px; }
+    .contact-number { font-family: var(--font-pixel); font-size: 20px; margin: 4px 0 12px; letter-spacing: 0.02em; }
+    .deadline { text-align: center; font-size: 12px; color: var(--muted); margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <!-- 당사자용 화면(알림톡 링크로 열리는 웹뷰). 탭 바 없이 단독으로 열려요. 담당: millie.on -->
+  <script src="data.js"></script>
+  <script src="shared.js"></script>
+  <script src="match.js"></script>
+
+  <div class="app-shell" style="padding-bottom:24px;">
+    <header class="top-bar">
+      <span class="brand-logo">Qup</span>
+      <span class="crew-pill">소개 의사 확인</span>
+    </header>
+    <main class="main" id="app-main"></main>
+  </div>
+
+  <div class="sheet-backdrop" id="confirm-sheet" onclick="if(event.target===this) closeSheet('confirm-sheet')">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="sheet-title"><span id="confirm-title"></span><button class="close-btn" onclick="closeSheet('confirm-sheet')" aria-label="닫기">X</button></div>
+      <p style="margin:0 0 14px; color:var(--muted); font-size:13px;">한 번 보낸 응답은 바꿀 수 없어요. 상대방은 내 응답을 알 수 없고, 두 분 모두 응답하면 결과만 알려드려요.</p>
+      <div class="card-actions">
+        <button class="btn" onclick="closeSheet('confirm-sheet')">취소</button>
+        <button class="btn btn-dark" onclick="confirmResponse()">보내기</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ===== 당사자 소개 의사 확인 (담당: millie.on) =====
+    // 실제 서비스: 주선자끼리 OK → 두 당사자에게 각자 다른 링크로 알림톡 → 이 화면
+    //   상대 프로필 확인 → 좋아요/다음에요 → 둘 다 응답하면 결과 → 성사면 여성의 연락처를 남성에게 전달
+    // 프로토타입이라 백엔드 대신 위쪽 "시뮬레이션" 패널로 상대 주선자·상대 당사자의 행동을 흉내 내요.
+
+    const params = new URLSearchParams(location.search);
+    const SAMPLE_ID = 'sample';
+    let arrowId = params.get('arrow') || (arrows[0] && arrows[0].id) || SAMPLE_ID;
+    let viewer = 'from'; // from = 내 지인(A), to = 크루 픽(B)
+    let pendingDecision = null;
+
+    // 쏜 화살이 없으면 체험용 샘플(저장하지 않음)
+    const sampleArrow = {
+      id: SAMPLE_ID, fromId: (myFriends[0] || {}).id, fromName: (myFriends[0] || { name: '유진 (가명)' }).name,
+      toId: INITIAL_CANDIDATES[1].id, toName: INITIAL_CANDIDATES[1].name, toCrew: INITIAL_CANDIDATES[1].crew,
+      memo: '둘 다 러닝 좋아하고 생활권이 가까워요', status: 'CUPID_REVIEW', responses: { from: null, to: null },
+      createdAt: new Date().toISOString(), expiresAt: null,
+    };
+    const current = () => arrows.find((a) => a.id === arrowId) || sampleArrow;
+    const persist = () => { if (current() !== sampleArrow) saveArrows(); };
+
+    // 당사자 두 사람의 프로필
+    function partyOf(side) {
+      const a = current();
+      if (side === 'to') {
+        const c = INITIAL_CANDIDATES.find((x) => x.id === a.toId) || {};
+        return { name: c.name || a.toName, age: c.age, gender: c.gender, region: c.region, job: c.job, quote: c.quote,
+                 tags: c.tags || [], crew: c.crew || a.toCrew, relation: relationOf(c), contact: '010-0000-0002' };
+      }
+      const m = myFriends.find((x) => x.id === a.fromId);
+      const p = m ? friendProfile(m) : { name: a.fromName };
+      return { ...p, tags: [], crew: '내 크루 보증', relation: '', contact: '010-0000-0001' };
+    }
+    const other = (side) => (side === 'from' ? 'to' : 'from');
+
+    // 연락처는 여성 → 남성으로 전달 (남성이 받아요). 성별이 같으면 화살을 받은 쪽(B)이 받아요.
+    function receivesContact(side) {
+      const me = partyOf(side), partner = partyOf(other(side));
+      if (me.gender && partner.gender && me.gender !== partner.gender) return me.gender === '남성';
+      return side === 'to';
+    }
+
+    // ---------- 상태 변화 ----------
+    function cupidDecide(ok) {
+      const a = current();
+      if (a.status !== 'CUPID_REVIEW') return;
+      if (ok) {
+        a.status = 'WAITING';
+        a.expiresAt = new Date(Date.now() + RESPONSE_DAYS * 86400000).toISOString();
+        showToast('두 당사자에게 알림톡을 보냈어요');
+      } else {
+        a.status = 'CUPID_DECLINED';
+        showToast('주선자 거절: 당사자에게는 알리지 않아요');
+      }
+      persist(); renderPage();
+    }
+
+    // 둘 다 응답해야 결과가 나와요 (먼저 거절해도 바로 끝내지 않아요)
+    function resolve() {
+      const a = current();
+      if (a.status !== 'WAITING' || !a.responses.from || !a.responses.to) return;
+      a.status = a.responses.from === 'ACCEPT' && a.responses.to === 'ACCEPT' ? 'MATCHED' : 'DECLINED';
+    }
+
+    function setOtherResponse(value) {
+      const a = current();
+      if (a.status !== 'WAITING') return;
+      a.responses[other(viewer)] = value;
+      resolve(); persist(); renderPage();
+    }
+
+    function expireNow() {
+      const a = current();
+      if (a.status !== 'WAITING') return;
+      a.status = 'EXPIRED';
+      persist(); showToast('응답 기한 7일이 지났어요'); renderPage();
+    }
+
+    function resetArrow() {
+      const a = current();
+      Object.assign(a, { status: 'CUPID_REVIEW', responses: { from: null, to: null }, expiresAt: null });
+      persist(); renderPage();
+    }
+
+    function askResponse(decision) {
+      pendingDecision = decision;
+      document.getElementById('confirm-title').textContent = decision === 'ACCEPT' ? '좋아요를 보낼까요?' : '이번엔 넘길까요?';
+      document.getElementById('confirm-sheet').classList.add('open');
+    }
+    function confirmResponse() {
+      const a = current();
+      closeSheet('confirm-sheet');
+      if (a.status !== 'WAITING' || a.responses[viewer]) return;
+      a.responses[viewer] = pendingDecision;
+      resolve(); persist(); renderPage();
+    }
+
+    // ---------- 화면 ----------
+    function simHtml() {
+      const a = current();
+      const A = partyOf('from'), B = partyOf('to');
+      const otherResp = a.responses[other(viewer)];
+      const chip = (active, label, onclick, disabled) =>
+        `<button class="chip ${active ? 'active' : ''}" ${disabled ? `disabled style="${active ? '' : 'opacity:0.4;'}"` : ''} onclick="${onclick}">${label}</button>`;
+      return `
+        <section class="sim" aria-label="프로토타입 시뮬레이션">
+          <div class="section-title" style="font-size:13px;">프로토타입 시뮬레이션</div>
+          <div style="font-size:12px; color:var(--muted);">백엔드가 없어서, 상대 주선자와 상대 당사자의 행동을 여기서 정해요.</div>
+
+          ${arrows.length > 1 ? `
+            <div class="sim-row">
+              <span class="field-label">화살</span>
+              <select class="input" onchange="arrowId = this.value; renderPage();">
+                ${arrows.map((x) => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${esc(firstName(x.fromName))} &gt; ${esc(firstName(x.toName))} (${ARROW_LABEL[x.status]})</option>`).join('')}
+              </select>
+            </div>` : `
+            <div class="sim-row" style="font-size:12.5px;">${a === sampleArrow ? '체험용 샘플 · ' : ''}<strong>${esc(firstName(A.name))}</strong> &gt; <strong>${esc(firstName(B.name))}</strong> · 메모 "${esc(a.memo)}"</div>`}
+
+          <div class="sim-row">
+            <span class="field-label">1. 상대 주선자 확인</span>
+            <div class="filter-row">
+              ${chip(a.status !== 'CUPID_REVIEW' && a.status !== 'CUPID_DECLINED', 'OK (알림톡 발송)', 'cupidDecide(true)', a.status !== 'CUPID_REVIEW')}
+              ${chip(a.status === 'CUPID_DECLINED', '거절', 'cupidDecide(false)', a.status !== 'CUPID_REVIEW')}
+            </div>
+          </div>
+          <div class="sim-row">
+            <span class="field-label">2. 보는 사람</span>
+            <div class="filter-row">
+              ${chip(viewer === 'from', `A ${esc(firstName(A.name))} (내 지인)`, "viewer='from'; renderPage();")}
+              ${chip(viewer === 'to', `B ${esc(firstName(B.name))} (크루 픽)`, "viewer='to'; renderPage();")}
+            </div>
+          </div>
+          <div class="sim-row">
+            <span class="field-label">3. 상대 당사자(${esc(firstName(partyOf(other(viewer)).name))})의 응답</span>
+            <div class="filter-row">
+              ${chip(!otherResp, '미응답', "setOtherResponse(null)", a.status !== 'WAITING')}
+              ${chip(otherResp === 'ACCEPT', '수락', "setOtherResponse('ACCEPT')", a.status !== 'WAITING')}
+              ${chip(otherResp === 'REJECT', '거절', "setOtherResponse('REJECT')", a.status !== 'WAITING')}
+              ${chip(false, '7일 지나기', 'expireNow()', a.status !== 'WAITING')}
+            </div>
+          </div>
+          <div class="sim-row"><button class="btn btn-sm" onclick="resetArrow()">처음부터 다시</button></div>
+        </section>`;
+    }
+
+    function profileHtml(p, matched) {
+      return `
+        <div class="photo-box">${matched ? '사진 공개 (매칭 성사)' : '사진은 매칭 후 공개'}</div>
+        <h3 class="card-title">${esc(p.name)}${p.age ? ` · ${p.age}세` : ''}</h3>
+        <div class="card-sub">${[p.job, p.region].filter(Boolean).map(esc).join(' · ')}</div>
+        <div class="badge-row" style="margin-top:8px;">
+          <span class="pixel-badge gray">[${esc(p.crew)}]</span>
+          ${p.relation ? `<span class="pixel-badge">주선자의 ${esc(p.relation)}</span>` : ''}
+        </div>
+        ${p.quote ? `<div class="quote-box">${esc(p.quote)}</div>` : ''}
+        ${p.tags.length ? `<div class="tags-row">${p.tags.map((t) => `<span class="tag">#${esc(t)}</span>`).join('')}</div>` : ''}`;
+    }
+
+    function notice(title, body) {
+      return `<div class="notice"><h3>${title}</h3><p>${body}</p></div>`;
+    }
+
+    function partyHtml() {
+      const a = current();
+      const me = partyOf(viewer), partner = partyOf(other(viewer));
+      const myResp = a.responses[viewer];
+      let body;
+
+      if (a.status === 'CUPID_REVIEW') {
+        body = notice('아직 알림톡이 가지 않았어요', '상대 주선자가 OK하면 두 분께 알림톡이 가요.');
+      } else if (a.status === 'CUPID_DECLINED') {
+        body = notice('당사자에게는 아무것도 가지 않아요', '주선자 단계에서 거절된 소개는 주선자끼리만 알아요.');
+      } else if (a.status === 'WAITING' && !myResp) {
+        body = `
+          <div class="section-title" style="margin-bottom:4px;">${esc(firstName(partner.name))}님을 소개받아 볼래요?</div>
+          <div style="font-size:13px; color:var(--muted); margin-bottom:12px;">주선자들이 두 분이 잘 어울릴 것 같대요. 두 분 모두 좋다고 하면 여성분의 연락처를 남성분께 전달해 드려요.</div>
+          ${profileHtml(partner, false)}
+          ${a.expiresAt ? `<div class="deadline">${new Date(a.expiresAt).toLocaleDateString('ko-KR')}까지 응답해 주세요</div>` : ''}
+          <div class="card-actions">
+            <button class="btn" onclick="askResponse('REJECT')">다음에요</button>
+            <button class="btn btn-dark" onclick="askResponse('ACCEPT')">좋아요</button>
+          </div>`;
+      } else if (a.status === 'WAITING') {
+        // 상대가 이미 응답했는지는 절대 보여주지 않아요
+        body = notice('응답을 보냈어요', '상대방도 응답하면 결과를 알려드릴게요.');
+      } else if (a.status === 'MATCHED') {
+        if (receivesContact(viewer)) {
+          body = `
+            ${notice(`${esc(firstName(partner.name))}님과 연결됐어요`, `${esc(firstName(partner.name))}님의 연락처를 전달받았어요. 먼저 연락해 보세요.`)}
+            <div class="contact-box">
+              <div style="font-size:12px; color:var(--muted);">${esc(firstName(partner.name))}님 연락처 (샘플)</div>
+              <div class="contact-number">${esc(partner.contact)}</div>
+              <div class="card-actions">
+                <a class="btn btn-dark" style="text-decoration:none;" href="tel:${partner.contact.replace(/[^0-9]/g, '')}">전화하기</a>
+                <button class="btn" onclick="navigator.clipboard && navigator.clipboard.writeText('${partner.contact}'); showToast('번호를 복사했어요');">번호 복사</button>
+              </div>
+            </div>
+            <div style="font-size:12px; color:var(--muted); text-align:center; margin-top:8px;">이 연락처는 이번 소개를 위해서만 전달됐어요. 다른 곳에 공유하지 말아 주세요.</div>`;
+        } else {
+          body = notice(`${esc(firstName(partner.name))}님과 연결됐어요`, `${esc(firstName(partner.name))}님께 내 연락처를 전달했어요. 곧 연락이 올 거예요.`);
+        }
+        body += `<div style="margin-top:14px;">${profileHtml(partner, true)}</div>`;
+      } else {
+        // 거절이든 미응답(기한 만료)이든 똑같이
+        body = notice('이번 소개는 연결되지 않았어요.', '다음에 더 좋은 인연으로 찾아올게요.');
+      }
+
+      return `
+        <div class="section-head"><h2 class="section-title">당사자에게 보이는 화면</h2><span class="section-sub">${esc(firstName(me.name))} · 알림톡 웹뷰</span></div>
+        <div class="phone">${body}</div>`;
+    }
+
+    function cupidHtml() {
+      const a = current();
+      return `
+        <div class="section-head"><h2 class="section-title">주선자에게 보이는 화면</h2></div>
+        <div class="pixel-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span class="card-title" style="margin:0;">${esc(firstName(a.fromName))}님과 ${esc(firstName(a.toName))}님의 소개</span>
+            <span class="pixel-badge ${a.status === 'MATCHED' ? 'dark' : 'gray'}">${ARROW_LABEL[a.status]}</span>
+          </div>
+          <div style="font-size:12.5px; color:var(--muted); margin-top:4px;">${ARROW_DESC[a.status]}</div>
+        </div>
+        <div style="text-align:center; margin-top:16px;"><a class="section-sub" href="likes.html?tab=sent">&lt; 쏜 화살 목록으로</a></div>`;
+    }
+
+    function renderPage() {
+      document.getElementById('app-main').innerHTML = simHtml() + partyHtml() + cupidHtml();
+    }
+    renderPage();
+  </script>
+</body>
+</html>
