@@ -405,7 +405,8 @@ const Cupid = (() => {
     f.st = 'done';
     const friendIsMale = genderOfFriend(m) === '남성';
     const male = friendIsMale ? first(m?.name) : first(p?.name), female = friendIsMale ? first(p?.name) : first(m?.name);
-    sys(ch, `양쪽 모두 수락했어요 · ${male}님의 연락처를 ${female}님께 전달했어요`);
+    // 팀 결정: 성사되면 여성 지인의 연락처를 남성 지인에게 전달한다 (서버 invite 응답도 같은 방향)
+    sys(ch, `양쪽 모두 수락했어요 · ${female}님의 연락처를 ${male}님께 전달했어요`);
     commit(ch, onChange);
   }
   function markAfter(ch, onChange) { const f = flowOf(ch); f.after = true; sys(ch, '애프터 성사 후기를 받았어요'); commit(ch, onChange); }
@@ -625,7 +626,8 @@ const Cupid = (() => {
         actRow(`${pn}님 의사`, f.you ? done('수락') : wait('상대 크루가 확인 중'));
       else {
         const male = Cupid.genderOfFriend(m) === '남성';
-        rows = (f.server ? actRow('연락처 전달', done('수락 링크에서 전달됨')) : actRow('연락처 전달', done(`${male ? mn : pn} → ${male ? pn : mn}`))) +
+        const fem = male ? pn : mn, man = male ? mn : pn;   // 여성 연락처 → 남성
+        rows = actRow(`연락처 전달 (${fem}님 → ${man}님)`, done(f.server ? '수락 링크에서 전달됨' : '전달 완료')) +
           actRow('애프터 후기', f.after ? done('받음') : btns([[`act('markAfter')`, '후기 받았어요']]));
       }
       return `
