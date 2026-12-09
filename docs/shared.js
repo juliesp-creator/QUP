@@ -42,10 +42,12 @@ function onBellClick() { location.href = 'chat.html'; }
 // 서버(크루 로그인)로 연동한 상태의 큐피드 레벨 — 현재는 베테랑(Lv.4)으로 고정. 로그인 전에는 null이라 기존 계산을 그대로 쓴다.
 const SERVER_CUPID_LEVEL = 4;
 function serverCupidLevel() {
+  if (localStorage.getItem('qup_demo') === '1') return SERVER_CUPID_LEVEL;   // 시연 모드: 베테랑 춘식이로 보여 준다
   return (typeof loadState === 'function' && loadState('qup_auth_token', null) && loadState('qup_auth_user', null)) ? SERVER_CUPID_LEVEL : null;
 }
 
 function mountShell(activeTab, opts = {}) {
+  if (localStorage.getItem('qup_demo') === '1') document.body.classList.add('demo');   // 시연 녹화용: 샘플 안내 문구를 숨긴다
   const nav = TABS.map(t => `
     <a class="nav-item ${t.id === activeTab ? 'active' : ''}" href="${t.href}">
       ${opts.soft ? t.softIcon : t.icon}<span>${t.label}</span>

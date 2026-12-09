@@ -316,8 +316,9 @@ async function submitArrow() {
 function openChatAfterArrow(m, c, memo) {
   sentCount += 1;
   saveState('qup_bw_sent_count', sentCount);
+  const newChatId = 'ch_' + Date.now();
   chats.unshift({
-    id: 'ch_' + Date.now(),
+    id: newChatId,
     partnerCrew: c.crew.replace(' 보증', ''),
     pairLabel: `${m.name.split(' ')[0]} ↔ ${c.name.split(' ')[0]}`,
     messages: [
@@ -327,5 +328,5 @@ function openChatAfterArrow(m, c, memo) {
   });
   saveState('qup_bw_chats', chats);
   sessionStorage.setItem('qup_flash', '화살을 쐈어요');
-  location.href = 'chat.html';
+  location.href = 'chat.html?id=' + encodeURIComponent(newChatId);   // 목록이 아니라 방이 바로 열린다
 }

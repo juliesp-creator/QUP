@@ -423,3 +423,43 @@ html body.soft .sum-item b { color: var(--ink); }
 /* 제목 밑줄(형광펜) 제거, 서버 연동 표시 제거 */
 html body.soft .section-title { background: none; padding: 0; }
 html body.soft .srv-live, html body.soft .home-hello .srv-live { display: none; }
+
+/* ============================================================
+   시연(데모) 보조: 보증 배지 강조, 성사 축하 연출, 연락처 공개 카드
+   ============================================================ */
+/* 추천 카드에서 상대 지인의 크루 보증(회사 + 아이디)을 눈에 띄는 칩으로 */
+html body.soft .pair-person .own { display: inline-block; margin-top: 7px; padding: 4px 10px; border-radius: 999px; background: rgba(124, 108, 240, 0.16); color: #4B3FC4; font-size: 12.5px; font-weight: 800; line-height: 1.3; border: 1px solid rgba(255, 255, 255, 0.9); }
+html body.soft .pair-person .who:not(.mine) { background: var(--jelly); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+/* 근거 펼침 */
+html body.soft .pair-break { background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(255, 255, 255, 0.9); border-radius: 18px; box-shadow: inset 0 1px 0 #fff; }
+html body.soft .pair-break.open { animation: brkOpen .28s cubic-bezier(.2, .8, .2, 1); }
+@keyframes brkOpen { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+html body.soft .brk-row b { color: var(--ink); }
+html body.soft .brk-row > span:first-child { color: var(--muted); }
+html body.soft .link-btn { color: #5B4FD0; font-weight: 800; }
+
+/* 시연 모드에서는 샘플 안내 문구를 숨긴다 */
+html body.demo .srv-note { display: none; }
+
+/* 성사 축하: 하트가 떠오르고 가운데 카드가 톡 튀어나온다 */
+#celebrate { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+#celebrate i { position: absolute; bottom: -40px; font-style: normal; font-weight: 900; text-shadow: 0 2px 8px rgba(255, 255, 255, 0.9); animation: heartUp linear forwards; opacity: 0; }
+@keyframes heartUp { 0% { transform: translateY(0) scale(.6) rotate(-8deg); opacity: 0; } 12% { opacity: 1; } 100% { transform: translateY(-110vh) scale(1.15) rotate(12deg); opacity: 0; } }
+#celebrate .cel-card { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; padding: 26px 34px 24px; border-radius: 30px; background: rgba(255, 255, 255, 0.72); border: 2px solid #fff; backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); box-shadow: 0 20px 50px rgba(110, 90, 200, 0.35), inset 0 2px 0 #fff; animation: celPop 4.6s cubic-bezier(.2, .9, .3, 1.2) forwards; }
+#celebrate .cel-ring { width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; color: #fff; background: linear-gradient(135deg, #FF8FB0, #B28BFF); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), 0 10px 20px rgba(200, 110, 200, 0.45); animation: celBeat .9s ease-in-out 3; }
+#celebrate .cel-card b { display: block; font-family: var(--font-display, inherit); font-size: 28px; font-weight: 400; color: var(--ink); }
+#celebrate .cel-card span { font-size: 15px; font-weight: 600; color: var(--muted); }
+@keyframes celPop { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 10% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; } 16% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { transform: translate(-50%, -62%) scale(1); opacity: 0; } }
+@keyframes celBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+@media (prefers-reduced-motion: reduce) { #celebrate i, #celebrate .cel-ring { animation: none; } }
+
+/* 연락처 공개 카드 (성사 후 채팅 상단) */
+html body.soft .contact-reveal { margin: 4px 0 12px; padding: 16px; border-radius: 22px; background: linear-gradient(160deg, rgba(255, 255, 255, 0.85), rgba(210, 196, 255, 0.55)); border: 1.5px solid #fff; box-shadow: var(--glass-shadow); animation: brkOpen .4s cubic-bezier(.2, .8, .2, 1); }
+html body.soft .cr-top { display: flex; align-items: center; gap: 12px; }
+html body.soft .cr-ic { flex: 0 0 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px; background: linear-gradient(135deg, #FF8FB0, #B28BFF); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55); }
+html body.soft .cr-top b { display: block; font-size: 16px; font-weight: 800; }
+html body.soft .cr-top span { font-size: 13px; color: var(--muted); font-weight: 600; }
+html body.soft .cr-id { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.8); border: 1px solid #fff; }
+html body.soft .cr-id em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--muted); }
+html body.soft .cr-id strong { font-size: 19px; font-weight: 800; letter-spacing: 0.01em; color: #4B3FC4; }
+html body.soft .cr-note { margin-top: 8px; font-size: 12px; color: var(--muted); text-align: right; }

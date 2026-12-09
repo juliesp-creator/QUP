@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>큡(Qup) · 시연 모드</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=block" />
+  <link rel="stylesheet" href="shared.css" />
+  <link rel="stylesheet" href="soft.css" />
+</head>
+<body class="soft">
+  <div class="app-shell">
+    <main class="main" style="padding-top:48px; text-align:center;">
+      <img src="qup-logo.png" alt="Qup" style="height:64px;" />
+      <h2 class="section-title" style="display:block; margin:22px 0 6px; font-size:26px;">시연 녹화 모드</h2>
+      <p class="card-sub" style="margin-bottom:22px;">샘플 데이터로 처음부터 끝까지 끊김 없이 보여 줘요.<br/>로그인·서버 없이 동작하고, 눌러서 언제든 처음 상태로 되돌릴 수 있어요.</p>
+      <div class="pixel-card" style="text-align:left; margin-bottom:18px;">
+        <div class="card-title" style="margin-bottom:6px;">시작하면</div>
+        <div class="card-sub">· 홈 첫 추천이 <b>현우 → 지수 93%</b> 고케미 조합으로 떠요<br/>· 화살 쏘기 → 주선자 채팅 → 양쪽 수락 → 성사 연출 → 연락처 공개<br/>· 로그인 안내와 샘플 안내 문구는 숨겨요</div>
+      </div>
+      <button class="btn btn-dark btn-block" id="start" style="margin-bottom:10px;">시연 시작 (처음 상태로 초기화)</button>
+      <button class="btn btn-block" id="stop">시연 종료 (내 로그인 복구)</button>
+      <p class="card-sub" id="msg" style="margin-top:16px;"></p>
+    </main>
+  </div>
+  <script>
+    // 시연 모드: 내 로그인 정보를 잠시 치워 두고(종료하면 복구), 이 기기의 샘플 진행 상태를 비운다.
+    const KEEP = new Set(['qup_demo', 'qup_demo_stash_token', 'qup_demo_stash_user', 'qup_photo_api']);
+    function resetMock() {
+      Object.keys(localStorage).filter(k => k.startsWith('qup_') && !KEEP.has(k)).forEach(k => localStorage.removeItem(k));
+      sessionStorage.clear();
+    }
+    function startDemo() {
+      if (localStorage.getItem('qup_demo') !== '1') {
+        const t = localStorage.getItem('qup_auth_token'), u = localStorage.getItem('qup_auth_user');
+        if (t) localStorage.setItem('qup_demo_stash_token', t);
+        if (u) localStorage.setItem('qup_demo_stash_user', u);
+      }
+      localStorage.removeItem('qup_auth_token'); localStorage.removeItem('qup_auth_user');
+      resetMock();
+      localStorage.setItem('qup_demo', '1');
+      location.href = 'index.html';
+    }
+    function stopDemo() {
+      resetMock();
+      const t = localStorage.getItem('qup_demo_stash_token'), u = localStorage.getItem('qup_demo_stash_user');
+      if (t) localStorage.setItem('qup_auth_token', t);
+      if (u) localStorage.setItem('qup_auth_user', u);
+      localStorage.removeItem('qup_demo_stash_token'); localStorage.removeItem('qup_demo_stash_user'); localStorage.removeItem('qup_demo');
+      document.getElementById('msg').textContent = t ? '시연을 끝냈어요. 로그인 상태로 돌아왔어요.' : '시연을 끝냈어요.';
+    }
+    document.getElementById('start').onclick = startDemo;
+    document.getElementById('stop').onclick = stopDemo;
+    const q = new URLSearchParams(location.search);
+    if (q.has('start')) startDemo(); else if (q.has('off')) stopDemo();
+  </script>
+</body>
+</html>

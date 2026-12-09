@@ -264,7 +264,7 @@ function qaDupToLogin() {
 //   다른 화면에서 끄려면 이 파일보다 먼저 window.QUP_NO_LOGIN_GATE = true
 // ------------------------------------------------------------
 function qupMountLoginGate() {
-  const off = window.QUP_NO_LOGIN_GATE || /invite\.html$/.test(location.pathname);
+  const off = window.QUP_NO_LOGIN_GATE || /invite\.html$/.test(location.pathname) || localStorage.getItem('qup_demo') === '1';   // 시연 모드(demo.html)는 샘플 데이터로 바로 보여 준다
   const main = document.getElementById('app-main');
   document.getElementById('qup-gate')?.remove();
   document.body.classList.remove('qup-gated');

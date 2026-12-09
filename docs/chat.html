@@ -588,8 +588,24 @@ const Cupid = (() => {
       return `<div class="pixel-avatar">${img ? `<img src="${img}" alt="Lv.${lvNum} 주선자 캐릭터" />` : `<div class="lv-ph">${lvNum > 5 ? '?' : lvNum}</div>`}<span class="avatar-tag">Lv.${lvNum > 5 ? '?' : lvNum}</span></div>`;
     }
 
+    // 성사되는 순간 한 번만: 하트가 떠오르는 축하 연출 (목업 모드)
+    function celebrateMatch() {
+      const old = document.getElementById('celebrate'); if (old) old.remove();
+      const hearts = Array.from({ length: 26 }, (_, i) => {
+        const x = Math.random() * 100, d = 2.4 + Math.random() * 2.2, dl = Math.random() * 0.9, sz = 18 + Math.random() * 26;
+        const ch = ['♥', '♥', '✦', '♥'][i % 4], col = ['#FF6E9A', '#FF9DB9', '#A184FF', '#7C6CF0', '#FFD66B'][i % 5];
+        return `<i style="left:${x}%;font-size:${sz}px;color:${col};animation-duration:${d}s;animation-delay:${dl}s">${ch}</i>`;
+      }).join('');
+      document.body.insertAdjacentHTML('beforeend', `<div id="celebrate" aria-hidden="true">${hearts}
+        <div class="cel-card"><div class="cel-ring">♥</div><b>소개 성사!</b><span>두 분이 서로 수락했어요</span></div></div>`);
+      setTimeout(() => document.getElementById('celebrate')?.remove(), 5200);
+    }
     function onChange() {
       renderPage();
+      const cur = openId && chats.find(c => c.id === openId);
+      if (cur && !cur.server && cur.flow && cur.flow.st === 'done' && !cur.celebrated) {
+        cur.celebrated = true; saveState('qup_bw_chats', chats); celebrateMatch();
+      }
       const up = Cupid.checkLevelUp();
       if (up) {
         document.getElementById('lvup-body').innerHTML = `${avatarHtml(up.num)}
@@ -692,7 +708,10 @@ const Cupid = (() => {
       else {
         const male = Cupid.genderOfFriend(m) === '남성';
         const fem = male ? pn : mn, man = male ? mn : pn;   // 여성 연락처 → 남성
-        rows = actRow(`연락처 전달 (${fem}님 → ${man}님)`, done(f.server ? '수락 링크에서 전달됨' : '전달 완료')) +
+        const femP = male ? p : m;   // 연락처를 내주는 쪽(여성 지인)
+        const demoCt = !f.server && (femP?.demoContact || '');
+        rows = (demoCt ? `<div class="contact-reveal"><div class="cr-top"><span class="cr-ic">♥</span><div><b>소개 성사! 연락처가 공개됐어요</b><span>${fem}님 → ${man}님께 전달</span></div></div><div class="cr-id"><em>카카오톡 ID</em><strong>${E(demoCt)}</strong></div><div class="cr-note">시연용 가상 계정이에요</div></div>` : '') +
+          actRow(`연락처 전달 (${fem}님 → ${man}님)`, done(f.server ? '수락 링크에서 전달됨' : '전달 완료')) +
           actRow('애프터 후기', f.after ? done('받음') : btns([[`act('markAfter')`, '후기 받았어요']]));
       }
       return `
