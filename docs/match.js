@@ -167,13 +167,15 @@ const Match = (() => {
   }
 
   // ---------- 추천 ----------
-  // excludePairs: [{ friend:'유진', cand:'도현' }] (이름은 '(가명)' 없이) — 이미 화살 쏜 조합
+  // excludePairs: [{ friend:'유진', cand:'도현' }] (이름은 '(가명)' 없이) / excludeIds: [{ friendId, candId }] — 이미 화살 쏜 조합
   function recommend(friends, cands, opts = {}) {
     const top = opts.top ?? 3;
     const skip = new Set((opts.excludePairs || []).map((p) => `${baseName(p.friend)}|${baseName(p.cand)}`));
+    const skipIds = new Set((opts.excludeIds || []).map((p) => `${p.friendId}|${p.candId}`));   // 이미 화살을 쏜 조합(ID 기준)
     const out = [];
     for (const f of friends) for (const c of cands) {
       if (skip.has(`${baseName(f.name)}|${baseName(c.name)}`)) continue;
+      if (skipIds.has(`${f.id}|${c.id}`)) continue;
       const r = scorePair(f, c);
       if (r.blocked || r.score < (opts.minScore ?? 40)) continue;
       out.push({ friendId: f.id, candId: c.id, score: r.score, parts: r.parts, reasons: r.reasons });

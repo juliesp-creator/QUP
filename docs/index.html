@@ -5,66 +5,63 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>큡(Qup) · 홈</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
   <link rel="stylesheet" href="shared.css" />
+  <link rel="stylesheet" href="soft.css" />
   <style>
-    /* ===== 홈 전용 스타일 (julie.sp) ===== */
-    /* 대시보드: 게임기 LCD 모니터 (홈 전용) */
-    .dash { display: grid; grid-template-columns: 112px 1fr; margin-top: 14px; padding: 16px 14px 14px; background:
-        repeating-linear-gradient(0deg, rgba(31,36,27,0.045) 0 1px, transparent 1px 3px), #D3D7C3;
-      border: 2px solid #8C927C; border-radius: 10px 10px 30px 10px;
-      box-shadow: inset 3px 5px 0 rgba(31,36,27,0.16), inset -1px -2px 0 rgba(255,255,255,0.35), 0 0 0 3px var(--line); }
-    .dash-left { text-align: center; padding-right: 12px; border-right: 2px solid #7E856E; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-    .dash-left img { width: 62px; height: 62px; object-fit: contain; filter: grayscale(0.85) contrast(1.05); mix-blend-mode: multiply; }
-    .dash-name { font-family: var(--font-pixel); font-size: 13px; display: flex; align-items: center; gap: 4px; margin-top: 4px; }
-    .dash-lv { font-family: var(--font-pixel); font-size: 10.5px; color: var(--muted); }
-    .dash-rows { padding-left: 14px; display: flex; flex-direction: column; justify-content: center; gap: 7px; min-width: 0; }
-    .dash-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--font-pixel); font-size: 13.5px; cursor: pointer; }
-    .dash-val { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
-    .px { display: inline-block; }
-    .px.off { opacity: 0.22; }
-    .px.pencil { color: #6E7561; }
-    .dash-zero, .dash-num { font-family: var(--font-pixel); font-size: 13px; }
-    .dash-bar { display: inline-block; width: 70px; height: 10px; border: 2px solid var(--text); background: transparent; vertical-align: middle; }
-    .dash-bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--text) 0 4px, transparent 4px 6px); }
+    /* ===== 홈 전용 스타일 (julie.sp) — 부드러운 테마(soft.css) 위에 얹는다 ===== */
+    body.soft .home-hello { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.35; margin: 4px 0 18px; }
+    body.soft .home-hello span { color: var(--muted); font-weight: 600; font-size: 16px; display: block; margin-top: 2px; }
 
-    .mini-card { flex: 0 0 232px; }
-    .mini-top { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
-    .mini-avatar { width: 46px; height: 46px; border: 2px solid var(--line); border-radius: 6px; background: var(--sub); position: relative; flex-shrink: 0; }
-    .mini-avatar img { width: 100%; height: 100%; display: block; }
-    .mini-avatar .lv { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); background: var(--btn-dark); color: #fff; font-family: var(--font-pixel); font-size: 9px; padding: 0 5px; line-height: 13px; white-space: nowrap; border-radius: 999px; }
-    .mini-name { font-family: var(--font-pixel); font-size: 14.5px; font-weight: 700; }
-    .mini-sub { font-size: 12px; color: var(--muted); }
-    .mini-quote { font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 8px 0; }
-    .mini-foot { display: flex; justify-content: space-between; align-items: center; }
+    /* 내 화살 요약: 숫자 3개 */
+    body.soft .summary { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--accent-soft); border-radius: 24px; padding: 20px 8px; }
+    body.soft .sum-item { text-align: center; cursor: pointer; padding: 4px 0; }
+    body.soft .sum-item + .sum-item { border-left: 1px solid rgba(27, 29, 34, 0.08); }
+    body.soft .sum-item b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+    body.soft .sum-item span { font-size: 14px; font-weight: 600; color: #6C6340; }
 
-    .pair-card { background: var(--surface); border: 2.5px solid var(--line); border-radius: var(--radius-lcd); box-shadow: inset 2px 4px 0 rgba(0,0,0,0.13); padding: 14px; margin-bottom: 12px; }
-    .pair-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .pair-score { font-family: var(--font-pixel); font-size: 20px; font-weight: 700; }
-    .pair-score small { font-size: 11px; color: var(--muted); margin-left: 3px; }
-    .pair-row { display: grid; grid-template-columns: 1fr 28px 1fr; gap: 6px; align-items: stretch; }
-    .pair-person { border: 2px solid var(--soft-line); border-radius: 6px; padding: 9px 10px; min-width: 0; }
-    .pair-person .tt { font-size: 10.5px; color: var(--muted); font-family: var(--font-pixel); }
-    .pair-person .nm { font-family: var(--font-pixel); font-size: 13.5px; font-weight: 700; margin: 2px 0; }
-    .pair-person .ds { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
-    .pair-mid { display: flex; align-items: center; justify-content: center; font-family: var(--font-pixel); font-size: 16px; }
-    .pair-reasons { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0; }
-    .pair-break { display: none; margin: 0 0 12px; padding: 10px 12px; border: 2px dashed var(--soft-line); border-radius: 6px; }
-    .pair-break.open { display: block; }
-    .brk-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-family: var(--font-pixel); padding: 2px 0; }
-    .brk-row > span:first-child { width: 52px; }
-    .brk-row b { width: 38px; text-align: right; font-weight: 400; color: var(--muted); }
-    .brk-bar { flex: 1; display: flex; gap: 2px; }
-    .brk-bar i { flex: 1; height: 8px; border: 1.5px solid var(--soft-line); }
-    .brk-bar i.on { background: var(--text); border-color: var(--text); }
-    .reason { font-size: 11.5px; padding: 2px 9px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--sub); }
+    /* 새로 올라온 프로필 */
+    body.soft .h-scroll { gap: 12px; padding: 4px 20px 14px; margin: 0 -20px; }
+    body.soft .mini-card { flex: 0 0 206px; padding: 16px; }
+    body.soft .mini-top { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+    body.soft .av { width: 56px; height: 56px; border-radius: 18px; background: var(--accent-soft); position: relative; flex-shrink: 0; }
+    body.soft .av img { width: 100%; height: 100%; display: block; }
+    body.soft .av .lv { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); background: var(--btn-dark); color: #fff; font-size: 11px; font-weight: 700; padding: 0 7px; line-height: 17px; border-radius: 999px; white-space: nowrap; }
+    body.soft .mini-name { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+    body.soft .mini-sub { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px; }
+    body.soft .mini-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
 
-    .notice-item { border: 2.5px solid var(--line); border-radius: var(--radius-lcd); background: var(--surface); box-shadow: inset 2px 4px 0 rgba(0,0,0,0.13); padding: 12px; margin-bottom: 10px; }
-    .notice-item .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .notice-item .from { font-family: var(--font-pixel); font-size: 12.5px; }
-    .notice-item .time { font-size: 11.5px; color: var(--muted); }
-    .notice-item .pair { font-family: var(--font-pixel); font-size: 14px; font-weight: 700; margin-bottom: 6px; }
-    .notice-empty { text-align: center; color: var(--muted); padding: 24px 0; }
+    /* 추천 조합 */
+    body.soft .pair-card { padding: 20px; margin-bottom: 14px; }
+    body.soft .pair-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+    body.soft .pair-score { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; }
+    body.soft .pair-score small { font-size: 16px; font-weight: 700; margin-left: 2px; }
+    body.soft .pair-score em { font-style: normal; font-size: 14px; font-weight: 600; color: var(--muted); margin-left: 8px; }
+    body.soft .pair-row { display: grid; grid-template-columns: 1fr 28px 1fr; align-items: center; gap: 4px; }
+    body.soft .pair-person { text-align: center; padding: 14px 6px; border-radius: 18px; background: #F7F8FA; border: none; }
+    body.soft .pair-person .nm { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    body.soft .pair-person .ds { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+    body.soft .pair-mid { text-align: center; font-size: 18px; color: #B4B9C1; }
+    body.soft .pair-reasons { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0; }
+    body.soft .reason { font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: #5B5230; border: none; }
+    body.soft .btn-block { width: 100%; }
+
+    /* 점수 근거 */
+    body.soft .pair-break { display: none; margin: 0 0 16px; padding: 14px 16px; border-radius: 16px; background: #F7F8FA; border: none; }
+    body.soft .pair-break.open { display: block; }
+    body.soft .brk-row { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 5px 0; }
+    body.soft .brk-row > span:first-child { width: 58px; color: var(--muted); font-weight: 600; }
+    body.soft .brk-bar { flex: 1; height: 8px; border-radius: 999px; background: #E9EBEF; overflow: hidden; }
+    body.soft .brk-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+    body.soft .brk-row b { width: 46px; text-align: right; font-weight: 700; color: var(--text); }
+
+    /* 받은 화살 시트 */
+    body.soft .notice-item { padding: 18px; margin-bottom: 12px; }
+    body.soft .notice-item .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    body.soft .notice-item .from { font-size: 14px; font-weight: 600; color: var(--muted); }
+    body.soft .notice-item .time { font-size: 13px; color: #A3A8B0; }
+    body.soft .notice-item .pair { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; }
+    body.soft .notice-item .memo { font-size: 15px; color: #4B515B; margin-bottom: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    body.soft .notice-empty { text-align: center; color: var(--muted); padding: 28px 0; font-size: 16px; }
   </style>
 </head>
 <body>
@@ -74,34 +71,33 @@
   <script src="match.js"></script>
   <script src="arrow.js"></script>
   <script>
-    mountShell('home', { bell: true });
+    // soft: 부드러운 테마 / mascot: 앱 이름 옆 춘식이 / bell: 받은 화살 알림 아이콘
+    mountShell('home', { bell: true, soft: true, mascot: true });
 
-    // ===== 홈 =====
-    // 상단: Qup 로고 + 알림 아이콘(도착한 화살) / 요약 배너: 내 화살 현황 / 탐색 섹션 2개
+    const plain = (n) => String(n || '').replace(' (가명)', '');
 
-    // --- 추천 조합 (내 지인 ↔ 크루 픽): match.js의 점수 알고리즘 ---
-    // 이미 채팅이 열린(화살 쏜) 조합은 빼고, 점수가 높은 순으로 2개.
+    // --- 추천 조합: match.js 점수 알고리즘. 이미 화살을 쏜 조합은 뺀다 ---
     function getRecommendedPairs() {
-      return Match.recommend(myFriends, INITIAL_CANDIDATES, { top: 2, excludePairs: Match.pairsFromChats(chats) });
+      const sent = (typeof arrows !== 'undefined' ? arrows : []).map(a => ({ friendId: a.fromId, candId: a.toId }));
+      return Match.recommend(myFriends, INITIAL_CANDIDATES, { top: 2, excludePairs: Match.pairsFromChats(chats), excludeIds: sent });
     }
     const PART_LABEL = { region: '생활권', age: '나이', hobby: '취미', ideal: '이상형', lifestyle: '생활습관', voucher: '보증' };
     function breakdownHtml(p) {
       return Object.keys(PART_LABEL).map(k => {
-        const max = Match.WEIGHTS[k], v = p.parts[k] || 0, on = Math.round(v / max * 10);
-        return `<div class="brk-row"><span>${PART_LABEL[k]}</span><span class="brk-bar">${'<i class="on"></i>'.repeat(on)}${'<i></i>'.repeat(10 - on)}</span><b>${v}/${max}</b></div>`;
+        const max = Match.WEIGHTS[k], v = p.parts[k] || 0;
+        return `<div class="brk-row"><span>${PART_LABEL[k]}</span><span class="brk-bar"><i style="width:${Math.round(v / max * 100)}%"></i></span><b>${v}/${max}</b></div>`;
       }).join('');
     }
     function toggleBreak(id) { document.getElementById(id).classList.toggle('open'); }
 
-    // --- 알림 (도착한 화살): shared.js의 onBellClick을 홈에서 덮어쓴다 ---
+    // --- 받은 화살 (알림 아이콘): shared.js의 onBellClick을 홈에서 덮어쓴다 ---
     function onBellClick() { openNotices(); }
-
     function openNotices() {
       if (!document.getElementById('notice-sheet')) {
         document.body.insertAdjacentHTML('beforeend', `
           <div class="sheet-backdrop" id="notice-sheet" onclick="if(event.target===this) closeSheet('notice-sheet')">
             <div class="sheet">
-              <div class="sheet-title"><span>도착한 화살</span><button class="close-btn" onclick="closeSheet('notice-sheet')">X</button></div>
+              <div class="sheet-title"><span>받은 화살</span><button class="close-btn" onclick="closeSheet('notice-sheet')">✕</button></div>
               <div id="notice-list"></div>
             </div>
           </div>`);
@@ -110,124 +106,79 @@
         ? INCOMING_ARROWS.map(a => `
           <div class="notice-item">
             <div class="top"><span class="from">${a.fromCrew}</span><span class="time">${a.time}</span></div>
-            <div class="pair">${a.forFriend} ↔ ${a.candidate}</div>
-            <div class="quote-box" style="margin:0 0 10px;">${a.memo}</div>
-            <button class="btn btn-dark" style="width:100%;" onclick="location.href='chat.html'">채팅방 열기</button>
+            <div class="pair">${plain(a.forFriend)} ↔ ${plain(a.candidate)}</div>
+            <div class="memo">${a.memo}</div>
+            <button class="btn btn-dark btn-block" onclick="location.href='chat.html'">채팅 열기</button>
           </div>`).join('')
-        : '<div class="notice-empty">아직 도착한 화살이 없어요</div>';
+        : '<div class="notice-empty">아직 받은 화살이 없어요</div>';
       document.getElementById('notice-sheet').classList.add('open');
     }
 
-    // --- 추천 조합에서 바로 화살 쏘기 (arrow.js 시트를 열고 내 지인을 미리 선택) ---
+    // --- 추천 조합에서 바로 화살 쏘기 (arrow.js 시트에 내 지인을 미리 선택) ---
     function shootPair(friendId, candId) {
-      openArrowSheet(candId);
-      if (typeof selectMyFriend === 'function') selectMyFriend(friendId);
+      openArrowSheet(candId, friendId);
     }
-
-    // --- 픽셀 아이콘 (SVG, 칸마다 사각형) ---
-    function pxSvg(rows, w, h, cls) {
-      let r = '';
-      rows.forEach((row, y) => [...row].forEach((c, x) => { if (c === 'X') r += `<rect x="${x}" y="${y}" width="1" height="1"/>`; }));
-      return `<svg class="px ${cls || ''}" viewBox="0 0 ${w} ${h}" width="${w * 2}" height="${h * 2}" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">${r}</svg>`;
-    }
-    const PX_HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
-    const PX_ARROW = ['.....X...', '......X..', '.......X.', 'XXXXXXXXX', '.......X.', '......X..', '.....X...'];
-    const PX_PENCIL = ['.....XX', '....XXX', '...XXX.', '..XXX..', '.XXX...', 'XX.....'];
-    const pxHeart = (on) => pxSvg(PX_HEART, 7, 6, on ? '' : 'off');
-    const pxArrow = () => pxSvg(PX_ARROW, 9, 7);
-    const pxPencil = () => pxSvg(PX_PENCIL, 7, 6, 'pencil');
-    function pxHearts(n, total) { return Array.from({ length: total }, (_, i) => pxHeart(i < n)).join(''); }
-    function pxIcons(fn, n, max) { return n <= max ? (n ? Array.from({ length: n }, fn).join('') : '<span class="dash-zero">0</span>') : `<b class="dash-num">×${n}</b>`; }
 
     function renderPage() {
       const pairs = getRecommendedPairs();
       document.getElementById('app-main').innerHTML = `
-        <!-- 픽셀 풍경: 화살 쏘는 춘식이 -->
-        <div class="scene">
-          <div class="scene-chip"><span>화살 ${sentCount}</span><span>♥ ${MATCHED_COUNT}</span></div>
+        <div class="home-hello">오늘도 좋은 인연,<br/>이어볼까요?</div>
+
+        <div class="summary">
+          <div class="sum-item" onclick="location.href='likes.html'"><b>${sentCount}</b><span>쏜 화살</span></div>
+          <div class="sum-item" onclick="onBellClick()"><b>${ARROWS_RECEIVED}</b><span>받은 화살</span></div>
+          <div class="sum-item" onclick="location.href='my.html'"><b>${MATCHED_COUNT}</b><span>성사</span></div>
         </div>
 
-        <!-- 대시보드: 게임기 LCD 모니터 (내 화살 현황) -->
-        <div class="dash" role="group" aria-label="내 화살 현황">
-          <div class="dash-left" onclick="location.href='my.html'">
-            <img src="${AVATARS[1]}" alt="Lv.1 춘식이" />
-            <div class="dash-name">춘식이 ${pxPencil()}</div>
-            <div class="dash-lv">Lv.1 수습 큐피트</div>
-          </div>
-          <div class="dash-rows">
-            <div class="dash-row" onclick="location.href='likes.html'" aria-label="쏜 화살 ${sentCount}개">
-              <span>쏜 화살</span><span class="dash-val">${pxIcons(pxArrow, sentCount, 5)}</span>
-            </div>
-            <div class="dash-row" onclick="onBellClick()" aria-label="받은 화살 ${ARROWS_RECEIVED}개">
-              <span>받은 화살</span><span class="dash-val">${pxIcons(pxArrow, ARROWS_RECEIVED, 5)}</span>
-            </div>
-            <div class="dash-row" onclick="location.href='my.html'" aria-label="성사 ${MATCHED_COUNT}건">
-              <span>성사</span><span class="dash-val">${pxHearts(MATCHED_COUNT, 3)}</span>
-            </div>
-            <div class="dash-row" onclick="location.href='my.html'" aria-label="다음 레벨까지">
-              <span>다음 Lv</span><span class="dash-val"><span class="dash-bar"><i style="width:${Math.min(100, MATCHED_COUNT / 1 * 100)}%"></i></span></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 탐색 섹션 1: 방금 올라온 크루 보증 프로필 (가로 스크롤) -->
         <div class="section-head">
-          <h2 class="section-title">방금 올라온 크루 보증 프로필</h2>
-          <span class="section-sub" onclick="location.href='feed.html'">전체 보기 &gt;</span>
+          <h2 class="section-title">새로 올라온 프로필</h2>
+          <span class="section-sub" onclick="location.href='feed.html'">전체 &gt;</span>
         </div>
         <div class="h-scroll">
-          ${INITIAL_CANDIDATES.map((c, i) => `
+          ${INITIAL_CANDIDATES.map((c, i) => {
+            const p = profileOf(c);
+            return `
             <div class="mini-card" onclick="location.href='feed.html'">
               <div class="mini-top">
-                <div class="mini-avatar"><img src="${AVATARS[c.crewLv] || AVATARS[1]}" alt="Lv.${c.crewLv}" /><span class="lv">Lv.${c.crewLv}</span></div>
+                <div class="av"><img src="${AVATARS[p.voucher.level] || AVATARS[1]}" alt="Lv.${p.voucher.level}" /><span class="lv">Lv.${p.voucher.level}</span></div>
                 <div style="min-width:0;">
-                  <div class="mini-name">${c.name.replace(' (가명)', '')} · ${c.age}</div>
-                  <div class="mini-sub">${c.job} · ${c.region}</div>
+                  <div class="mini-name">${plain(p.name)} · ${p.age}</div>
+                  <div class="mini-sub">${p.job}</div>
                 </div>
               </div>
-              <div><span class="pixel-badge">[${c.crew}]</span></div>
-              <div class="mini-quote">${c.quote}</div>
+              <span class="pixel-badge">[${p.voucher.team} ${p.voucher.name} 크루 보증]</span>
               <div class="mini-foot">
-                <span class="tag">#${(c.tags && c.tags[0]) || '매력 포인트'}</span>
-                ${i < 2 ? '<span class="pixel-badge dark">NEW</span>' : statusBadge(c.status)}
+                <span class="tag">#${p.hobbies[0] || ''}</span>
+                ${i < 2 ? '<span class="pixel-badge dark">NEW</span>' : ''}
               </div>
-            </div>`).join('')}
+            </div>`;
+          }).join('')}
         </div>
 
-        <!-- 탐색 섹션 2: 내 지인과 조건 맞는 추천 조합 -->
         <div class="section-head">
-          <h2 class="section-title">내 지인과 조건 맞는 추천 조합</h2>
-          <span class="section-sub" onclick="location.href='my.html'">내 지인 보기 &gt;</span>
+          <h2 class="section-title">이 조합은 어때요?</h2>
+          <span class="section-sub" onclick="location.href='my.html'">내 지인 &gt;</span>
         </div>
-        ${pairs.map(p => {
-          const f = myFriends.find(x => x.id === p.friendId);
-          const c = INITIAL_CANDIDATES.find(x => x.id === p.candId);
-          if (!f || !c) return '';
+        ${pairs.length ? pairs.map(pr => {
+          const f = profileOf(myFriends.find(x => x.id === pr.friendId));
+          const c = profileOf(INITIAL_CANDIDATES.find(x => x.id === pr.candId));
+          const bid = `brk-${pr.friendId}-${pr.candId}`;
           return `
             <div class="pair-card">
               <div class="pair-head">
-                <span class="pixel-badge dark">추천 조합</span>
-                <span class="pair-score">${p.score}<small>% 케미</small></span>
+                <span class="pair-score">${pr.score}<small>%</small><em>잘 맞아요</em></span>
+                <span class="link-btn" onclick="toggleBreak('${bid}')">근거 ▾</span>
               </div>
               <div class="pair-row">
-                <div class="pair-person">
-                  <div class="tt">내 지인</div>
-                  <div class="nm">${f.name.replace(' (가명)', '')}</div>
-                  <div class="ds">${f.meta}<br/>${f.job}</div>
-                </div>
+                <div class="pair-person"><div class="nm">${plain(f.name)}</div><div class="ds">${f.age}세 · ${f.region}</div></div>
                 <div class="pair-mid">↔</div>
-                <div class="pair-person">
-                  <div class="tt">크루 보증</div>
-                  <div class="nm">${c.name.replace(' (가명)', '')}</div>
-                  <div class="ds">${c.age}세 · ${c.region}<br/>${c.job}</div>
-                </div>
+                <div class="pair-person"><div class="nm">${plain(c.name)}</div><div class="ds">${c.age}세 · ${c.region}</div></div>
               </div>
-              <div class="pair-reasons">${p.reasons.map(r => `<span class="reason">${r}</span>`).join('')}</div>
-              <div class="link-btn" style="margin:-4px 0 10px;" onclick="toggleBreak('brk-${p.friendId}-${p.candId}')">점수 근거 보기 ▾</div>
-              <div class="pair-break" id="brk-${p.friendId}-${p.candId}">${breakdownHtml(p)}</div>
-              <button class="btn btn-dark" style="width:100%;" onclick="shootPair('${f.id}','${c.id}')">이 조합으로 화살 쏘기</button>
+              <div class="pair-reasons">${pr.reasons.slice(0, 2).map(r => `<span class="reason">${r}</span>`).join('')}</div>
+              <div class="pair-break" id="${bid}">${breakdownHtml(pr)}</div>
+              <button class="btn btn-dark btn-block" onclick="shootPair('${pr.friendId}','${pr.candId}')">화살 쏘기</button>
             </div>`;
-        }).join('')}`;
+        }).join('') : '<div class="empty-state" style="padding:28px 16px; color:var(--muted);">추천할 조합을 찾는 중이에요<br/>내 지인을 더 등록해 보세요</div>'}`;
     }
 
     renderPage();

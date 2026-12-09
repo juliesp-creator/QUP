@@ -1,0 +1,103 @@
+/* ============================================================
+   Qup 부드러운 테마 (julie.sp) — 흰 배경, 둥근 모서리, 큼직한 글씨
+   - mountShell('탭id', { soft: true }) 를 켠 화면에만 적용된다 (body.soft).
+   - shared.css의 게임기 테마 위에 덮어쓰는 구조라, 팀원 화면은 영향이 없다.
+   - 전체 화면으로 넓히려면 각 화면의 mountShell 옵션에 soft: true 만 추가하면 된다.
+   ============================================================ */
+body.soft {
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --sub: #F4F5F7;
+  --text: #1B1D22;
+  --muted: #7B8089;
+  --line: #E6E8EC;
+  --soft-line: #EEF0F3;
+  --accent: #FFD84D;          /* 춘식이 노랑 */
+  --accent-ink: #1B1D22;
+  --accent-soft: #FFF6D6;
+  --btn-dark: #1B1D22;
+  --btn-dark-shadow: transparent;
+  --radius-lcd: 22px;
+  --font-pixel: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+  --font-body: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+  --shadow-soft: 0 6px 20px rgba(27, 29, 34, 0.07);
+  background: #FFFFFF;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+body.soft img { image-rendering: auto; }
+body.soft img.px-art, body.soft .brand-mascot, body.soft .av img { image-rendering: pixelated; }
+
+/* 틀 */
+body.soft .app-shell { box-shadow: 0 0 0 1px #F0F1F3; padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+body.soft .top-bar { padding: 14px 20px; border-bottom: 1px solid #F0F1F3; background: rgba(255,255,255,0.96); }
+body.soft .brand-logo { display: inline-flex; align-items: center; gap: 8px; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; text-shadow: none; }
+body.soft .brand-mascot { width: 36px; height: 36px; object-fit: contain; }
+body.soft .main { padding: 20px 20px 24px; }
+body.soft .crew-pill { font-family: var(--font-body); font-size: 13px; font-weight: 600; padding: 6px 12px; border: none; background: var(--sub); box-shadow: none; }
+
+/* 알림 아이콘 */
+body.soft .bell { width: 44px; height: 44px; border: none; border-radius: 50%; background: var(--sub); box-shadow: none; }
+body.soft .bell:active { transform: scale(0.94); box-shadow: none; }
+body.soft .bell-badge { top: -2px; right: -2px; background: #FF5A5F; border: 2px solid #fff; font-family: var(--font-body); font-weight: 700; min-width: 20px; height: 20px; }
+
+/* 섹션 제목 */
+body.soft .section-head { margin: 34px 0 14px; }
+body.soft .section-title { font-family: var(--font-body); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+body.soft .section-sub { font-size: 14px; font-weight: 600; color: var(--muted); }
+
+/* 카드 (게임기 LCD 카드 → 부드러운 흰 카드) */
+body.soft .pixel-card, body.soft .mini-card, body.soft .hero-card, body.soft .lv-card, body.soft .pair-card, body.soft .notice-item {
+  background: #fff; border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-soft);
+}
+body.soft .empty-state { border: 1.5px dashed #DADDE2; border-radius: 22px; background: #FAFAFB; }
+body.soft .card-title, body.soft .lv-name { font-family: var(--font-body); font-weight: 800; }
+body.soft .pixel-avatar { border: none; border-radius: 18px; background: var(--accent-soft); }
+body.soft .avatar-tag { font-family: var(--font-body); font-weight: 700; background: var(--btn-dark); border-radius: 999px; }
+body.soft .quote-box { background: #F7F8FA; border-left: none; border-radius: 14px; font-size: 15px; line-height: 1.55; }
+
+/* 배지·태그·칩 */
+body.soft .pixel-badge { font-family: var(--font-body); font-size: 12.5px; font-weight: 600; padding: 3px 9px; line-height: 1.5; border: none; border-radius: 8px; background: #F1F3F5; color: #4B515B; }
+body.soft .pixel-badge.dark { background: var(--btn-dark); color: #fff; }
+body.soft .pixel-badge.gray { background: #F1F3F5; color: var(--muted); }
+body.soft .tag { font-size: 13px; font-weight: 500; padding: 4px 11px; border: none; border-radius: 999px; background: #F4F5F7; color: #5A606A; }
+body.soft .chip { font-family: var(--font-body); font-size: 14px; font-weight: 600; padding: 8px 15px; border: none; border-radius: 999px; background: #F4F5F7; color: #4B515B; }
+body.soft .chip.active { background: var(--btn-dark); color: #fff; }
+
+/* 버튼: 노랑 = 주요, 연회색 = 보조 */
+body.soft .btn { border: none; border-radius: 16px; background: #F1F3F5; color: var(--text); font-family: var(--font-body); font-size: 16px; font-weight: 700; padding: 15px 18px; box-shadow: none; }
+body.soft .btn:active { transform: scale(0.98); box-shadow: none; background: #E7E9EC; }
+body.soft .btn-dark { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+body.soft .btn-dark:active { background: #F7CB2E; box-shadow: none; }
+body.soft .btn-liked { background: #E7E9EC; }
+body.soft .btn-sm { padding: 8px 14px; font-size: 14px; border-radius: 12px; }
+body.soft .link-btn { font-size: 14px; font-weight: 600; color: var(--muted); text-decoration: none; }
+
+/* 하단 탭 바 */
+body.soft .bottom-nav { background: #fff; border-top: 1px solid #F0F1F3; box-shadow: none; gap: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+body.soft .nav-item { border: none; border-radius: 14px; background: transparent; color: #A3A8B0; font-family: var(--font-body); font-size: 12px; font-weight: 600; padding: 4px 0; gap: 3px; box-shadow: none; }
+body.soft .nav-item svg { width: 24px; height: 24px; box-sizing: content-box; padding: 5px 16px; border-radius: 999px; transition: background 0.15s; }
+body.soft .nav-item.active { background: transparent; color: var(--text); box-shadow: none; border: none; }
+body.soft .nav-item.active svg { background: var(--accent); }
+body.soft .nav-badge { top: 0; right: 22%; background: #FF5A5F; font-family: var(--font-body); font-weight: 700; min-width: 18px; height: 18px; }
+
+/* 시트(알림·화살 쏘기 등) */
+body.soft .sheet-backdrop { background: rgba(27, 29, 34, 0.45); }
+body.soft .sheet { background: #fff; border-top: none; border-radius: 28px 28px 0 0; padding: 22px 20px calc(26px + env(safe-area-inset-bottom)); }
+body.soft .sheet-title { font-family: var(--font-body); font-size: 20px; font-weight: 800; margin-bottom: 16px; }
+body.soft .close-btn { width: 34px; height: 34px; border: none; border-radius: 50%; background: #F1F3F5; box-shadow: none; font-family: var(--font-body); font-size: 15px; }
+body.soft .select-option { border: 1.5px solid var(--line); border-radius: 16px; background: #fff; padding: 15px; }
+body.soft .select-option.selected { border-color: var(--btn-dark); background: var(--accent-soft); color: var(--text); }
+body.soft .field-label { font-family: var(--font-body); font-size: 14px; font-weight: 700; margin: 16px 0 7px; }
+body.soft .input { border: 1.5px solid transparent; border-radius: 14px; background: #F4F5F7; box-shadow: none; font-size: 16px; padding: 14px; }
+body.soft .input:focus { border-color: var(--btn-dark); background: #fff; }
+body.soft .toast { top: 70px; background: var(--btn-dark); border-radius: 14px; font-family: var(--font-body); font-weight: 600; font-size: 14px; padding: 11px 18px; box-shadow: var(--shadow-soft); }
+
+/* 채팅 */
+body.soft .chat-msg { border: none; background: #F4F5F7; border-radius: 18px 18px 18px 4px; font-size: 15px; }
+body.soft .chat-msg.mine { background: var(--accent); color: var(--accent-ink); border: none; border-radius: 18px 18px 4px 18px; }
+
+/* 레벨 막대 */
+body.soft .lv-bar { height: 10px; border: none; border-radius: 999px; background: #EEF0F3; }
+body.soft .lv-bar > i { background: var(--accent); border-radius: 999px; }

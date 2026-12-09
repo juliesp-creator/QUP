@@ -22,13 +22,17 @@ let sentCount = loadState('qup_bw_sent_count', 3);
 // ---------- 하단 탭 바 (홈 · 탐색 · 찜 · 내 지인) ----------
 const TABS = [
   { id: 'home', href: 'index.html', label: '홈',
-    icon: '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L1 7h2v7h4v-4h2v4h4V7h2L8 1z"/></svg>' },
+    icon: '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L1 7h2v7h4v-4h2v4h4V7h2L8 1z"/></svg>',
+    softIcon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.8 12 3.5l8.5 7.3"/><path d="M5.5 9.6V20h4.5v-5.5h4V20h4.5V9.6"/></svg>' },
   { id: 'feed', href: 'feed.html', label: '탐색',
-    icon: '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M6 2a4 4 0 100 8 4 4 0 000-8zm0 2a2 2 0 110 4 2 2 0 010-4zm4.3 5.9l3.4 3.4-1.4 1.4-3.4-3.4 1.4-1.4z"/></svg>' },
+    icon: '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M6 2a4 4 0 100 8 4 4 0 000-8zm0 2a2 2 0 110 4 2 2 0 010-4zm4.3 5.9l3.4 3.4-1.4 1.4-3.4-3.4 1.4-1.4z"/></svg>',
+    softIcon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' },
   { id: 'likes', href: 'likes.html', label: '찜',
-    icon: '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2h3v1h2V2h3v1h2v4h-1v2h-2v2H9v2H7v-2H5V9H3V7H2V3h2V2z"/></svg>' },
+    icon: '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2h3v1h2V2h3v1h2v4h-1v2h-2v2H9v2H7v-2H5V9H3V7H2V3h2V2z"/></svg>',
+    softIcon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg>' },
   { id: 'my', href: 'my.html', label: '내 지인',
-    icon: '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M10 1h5v5h-2V4.4l-6.3 6.3-1.4-1.4L11.6 3H10V1zM2 4h5v2H4v6h6V9h2v5H2V4z"/></svg>' }
+    icon: '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M10 1h5v5h-2V4.4l-6.3 6.3-1.4-1.4L11.6 3H10V1zM2 4h5v2H4v6h6V9h2v5H2V4z"/></svg>',
+    softIcon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.8 20c0-3.5 2.8-5.8 6.2-5.8s6.2 2.3 6.2 5.8"/><circle cx="17.2" cy="9.5" r="2.6"/><path d="M17.4 14.4c2.5.1 4 1.9 4 4.6"/></svg>' }
 ];
 
 // 알림 아이콘을 눌렀을 때 동작 (기본: 채팅으로 이동). 홈(index.html)에서 같은 이름의 함수로 덮어쓴다.
@@ -38,21 +42,31 @@ function onBellClick() { location.href = 'chat.html'; }
 function mountShell(activeTab, opts = {}) {
   const nav = TABS.map(t => `
     <a class="nav-item ${t.id === activeTab ? 'active' : ''}" href="${t.href}">
-      ${t.icon}<span>${t.label}</span>
+      ${opts.soft ? t.softIcon : t.icon}<span>${t.label}</span>
       ${t.id === 'likes' ? '<span class="nav-badge" id="nav-likes-badge" style="display:none;">0</span>' : ''}
     </a>`).join('');
 
+  const BELL_SOFT = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.6 2H4.4L6 16.5z"/><path d="M10 21.2h4"/></svg>';
+  const BELL_PIXEL = '<svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor"><path d="M7 1h2v1h2v1h1v5h1v2h1v2H2v-2h1V8h1V3h1V2h2V1zM6 13h4v1h-1v1H7v-1H6v-1z"/></svg>';
   const right = opts.bell
     ? `<button class="bell" onclick="onBellClick()" aria-label="도착한 화살">
-         <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor"><path d="M7 1h2v1h2v1h1v5h1v2h1v2H2v-2h1V8h1V3h1V2h2V1zM6 13h4v1h-1v1H7v-1H6v-1z"/></svg>
+         ${opts.soft ? BELL_SOFT : BELL_PIXEL}
          <span class="bell-badge">${ARROWS_RECEIVED}</span>
        </button>`
     : '<span class="crew-pill">크루 인증 ON</span>';
+  // opts.mascot: 앱 이름 옆에 춘식이 / opts.soft: 부드러운 테마(soft.css) 사용
+  const logo = `<span class="brand-logo">Qup${opts.mascot ? '<img class="brand-mascot" src="chunsik-pixel.png" alt="춘식이" />' : ''}</span>`;
+  if (opts.soft) {
+    document.body.classList.add('soft');
+    if (!document.querySelector('link[href="soft.css"]')) {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'soft.css'; document.head.appendChild(l);
+    }
+  }
 
   document.body.insertAdjacentHTML('afterbegin', `
     <div class="app-shell">
       <header class="top-bar">
-        <span class="brand-logo">Qup</span>
+        ${logo}
         ${right}
       </header>
       <main class="main" id="app-main"></main>
