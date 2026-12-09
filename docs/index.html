@@ -44,10 +44,14 @@
     body.soft .pair-score small { font-size: 16px; font-weight: 700; margin-left: 2px; }
     body.soft .pair-score em { font-style: normal; font-size: 14px; font-weight: 600; color: var(--muted); margin-left: 8px; }
     body.soft .pair-row { display: grid; grid-template-columns: 1fr 28px 1fr; align-items: center; gap: 4px; }
-    body.soft .pair-person { text-align: center; padding: 14px 6px; border-radius: 18px; background: #FBF2DC; border: none; }
+    body.soft .pair-person { text-align: center; padding: 12px 6px 14px; border-radius: 18px; background: #FBF2DC; border: 1.5px solid transparent; }
+    body.soft .pair-person.mine { background: #FFEFBF; border-color: #4A3220; }
+    body.soft .pair-person .who { display: inline-block; margin-bottom: 6px; padding: 2px 10px; border-radius: 999px; background: #EFE2C4; color: #6A5339; font-size: 12.5px; font-weight: 700; }
+    body.soft .pair-person .who.mine { background: #4A3220; color: #FFF3D1; }
+    body.soft .pair-person .own { margin-top: 6px; font-size: 12.5px; color: #8A7358; line-height: 1.3; word-break: keep-all; }
     body.soft .pair-person .nm { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
     body.soft .pair-person .ds { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
-    body.soft .pair-mid { text-align: center; font-size: 18px; color: #C4AB80; }
+    body.soft .pair-mid { text-align: center; font-size: 20px; color: #4A3220; }
     body.soft .pair-reasons { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0; }
     body.soft .reason { font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: #7A5A12; border: none; }
     body.soft .btn-block { width: 100%; }
@@ -232,9 +236,9 @@
                 <span class="link-btn" onclick="toggleBreak('${bid}')">근거 ▾</span>
               </div>
               <div class="pair-row">
-                <div class="pair-person"><div class="nm">${plain(f.name)}</div><div class="ds">${f.age}세 · ${f.residence}</div></div>
-                <div class="pair-mid">↔</div>
-                <div class="pair-person"><div class="nm">${plain(c.name)}</div><div class="ds">${c.age}세 · ${c.residence}</div></div>
+                <div class="pair-person mine"><span class="who mine">내 지인</span><div class="nm">${plain(f.name)}</div><div class="ds">${f.age}세 · ${f.residence}</div></div>
+                <div class="pair-mid">→</div>
+                <div class="pair-person other"><span class="who">크루 보증</span><div class="nm">${plain(c.name)}</div><div class="ds">${c.age}세 · ${c.residence}</div><div class="own">${c.voucher ? [c.voucher.team, c.voucher.name].filter(Boolean).join(' ') : ''}</div></div>
               </div>
               <div class="pair-reasons">${pr.reasons.slice(0, 2).map(r => `<span class="reason">${r}</span>`).join('')}</div>
               <div class="pair-break" id="${bid}">${breakdownHtml(pr)}</div>
