@@ -22,8 +22,16 @@ const LEVELS = [
 const STATUSES = ['탐색 중', '화살 도착', '주선자 조율 중', '소개 성사'];
 
 // 홈 상단 요약 / 알림 아이콘에 쓰는 받은 화살, 성사 수 (목업)
-const ARROWS_RECEIVED = 2;
 const MATCHED_COUNT = 1;
+
+// 내가 받은 화살 (알림 아이콘 / 홈 '받은 화살') — 다른 주선자가 내 지인에게 쏜 화살
+const INCOMING_ARROWS = [
+  { id: 'in1', fromCrew: '데이터팀 케빈 크루', forFriend: '유진 (가명)', candidate: '도현 (가명)',
+    memo: '둘 다 러닝 좋아하고 대화 템포가 비슷해서 잘 맞을 것 같아요!', time: '10분 전' },
+  { id: 'in2', fromCrew: '디자인실 루나 크루', forFriend: '현우 (가명)', candidate: '서연 (가명)',
+    memo: '조용한 데이트 취향이 같고 생활권이 가까워요.', time: '1시간 전' }
+];
+const ARROWS_RECEIVED = INCOMING_ARROWS.length;
 
 // 탐색 피드의 지인 카드 (다른 주선자가 보증한 지인) — 전부 가명
 const INITIAL_CANDIDATES = [

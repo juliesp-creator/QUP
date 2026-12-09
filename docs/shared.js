@@ -31,6 +31,9 @@ const TABS = [
     icon: '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M10 1h5v5h-2V4.4l-6.3 6.3-1.4-1.4L11.6 3H10V1zM2 4h5v2H4v6h6V9h2v5H2V4z"/></svg>' }
 ];
 
+// 알림 아이콘을 눌렀을 때 동작 (기본: 채팅으로 이동). 홈(index.html)에서 같은 이름의 함수로 덮어쓴다.
+function onBellClick() { location.href = 'chat.html'; }
+
 // opts.bell = true 이면 상단 오른쪽에 알림 아이콘(도착한 화살) 표시 → chat.html
 function mountShell(activeTab, opts = {}) {
   const nav = TABS.map(t => `
@@ -40,10 +43,10 @@ function mountShell(activeTab, opts = {}) {
     </a>`).join('');
 
   const right = opts.bell
-    ? `<a class="bell" href="chat.html" aria-label="도착한 화살">
+    ? `<button class="bell" onclick="onBellClick()" aria-label="도착한 화살">
          <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor"><path d="M7 1h2v1h2v1h1v5h1v2h1v2H2v-2h1V8h1V3h1V2h2V1zM6 13h4v1h-1v1H7v-1H6v-1z"/></svg>
          <span class="bell-badge">${ARROWS_RECEIVED}</span>
-       </a>`
+       </button>`
     : '<span class="crew-pill">크루 인증 ON</span>';
 
   document.body.insertAdjacentHTML('afterbegin', `
