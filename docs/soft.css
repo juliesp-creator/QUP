@@ -127,7 +127,9 @@ body.soft [style*="font-size:12px"], body.soft [style*="font-size: 12px"] { font
 body.soft [style*="font-size:13px"], body.soft [style*="font-size: 13px"] { font-size: 14px !important; }
 
 /* 카드 대표 이미지: 등록한 지인(매물) 사진. 없으면 기본 이미지 */
-body.soft .card-photo { position: relative; margin: 0 0 14px; border: none; border-radius: 18px; background: #F6EACB; aspect-ratio: 4 / 3; overflow: hidden; }
+body.soft .card-photo { position: relative; margin: 0 0 14px; border: none; border-radius: 18px; background-color: #F6EACB; aspect-ratio: 4 / 3; overflow: hidden; }
+/* 배경 이미지로 그리는 사진(채팅 프로필 카드 등)은 가운데를 꽉 채워 자른다. 단축 속성(background:)으로 쓰면 크기·위치가 초기화되어 왼쪽 위 확대로 보인다 */
+body.soft .card-photo { background-size: cover; background-position: center; background-repeat: no-repeat; }
 body.soft .card-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 body.soft .photo-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #D9C08A; background: linear-gradient(160deg, #FBF2DC, #F1E5C8); }
 body.soft .photo-badges { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
@@ -250,5 +252,14 @@ body.soft .pixel-card > button[onclick^="openCardDetail"] {
 }
 body.soft .pixel-card > button[onclick^="openCardDetail"]::after { content: '›'; font-size: 20px; line-height: 1; margin-top: -1px; }
 body.soft .pixel-card > button[onclick^="openCardDetail"]:active { background: #F8EDD2; }
-body.soft .card-actions { display: flex; gap: 10px; margin-top: 4px; }
-body.soft .card-actions .btn { flex: 1; min-height: 54px; font-size: 17px; font-weight: 800; }
+body.soft .card-actions { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+body.soft .card-actions .btn:not(.btn-sm) { flex: 1; min-height: 54px; font-size: 17px; font-weight: 800; }
+/* 작은 버튼은 글자가 줄바꿈되지 않게 */
+body.soft .btn-sm { min-height: 44px; padding: 0 16px; font-size: 15px; font-weight: 700; white-space: nowrap; border-radius: 999px; }
+/* 내 지인 카드: 채팅 가기는 한 줄 전체, 상세보기·수정·삭제는 3등분 */
+body.soft .friend-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+body.soft .friend-actions .btn-sm { padding: 0 8px; width: 100%; }
+body.soft .friend-actions .btn-sm[onclick*="chat.html"] { grid-column: 1 / -1; background: #FFF0C4; border-color: #4A3220; }
+
+/* 본문 안의 기본 링크(파란 밑줄) 정리 */
+body.soft main a:not(.btn):not(.section-sub):not(.card-title) { color: #4A3220; font-weight: 700; text-decoration: underline; text-decoration-color: #DCC48F; text-decoration-thickness: 2px; text-underline-offset: 3px; }

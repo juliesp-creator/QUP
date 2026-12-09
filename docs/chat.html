@@ -308,11 +308,11 @@ const Cupid = (() => {
     s => [['매칭 성사', s.matches, 7, '회'], ['상호 수락률', s.rate, 45, '%']],
     s => [['매칭 성사', s.matches, 15, '회'], ['애프터 후기', s.afters, 3, '건']]
   ];
-  function level(s = stats()) {
+  function level(s = stats(), useServerFloor = true) {
     let i = 0;
     for (let k = 1; k < 5; k++) { if (RULES[k](s)) i = k; else break; }
     if (s.wed) i = 5;
-    const sv = serverCupidLevel();            // 서버 연동 상태면 최소 베테랑(Lv.4)
+    const sv = useServerFloor ? serverCupidLevel() : null;   // 서버 연동 상태면 최소 베테랑(Lv.4) — 표시용. 레벨업 팝업은 실제 기록 기준
     if (sv && i < sv - 1) i = sv - 1;
     const next = i < 4 ? i + 1 : null;
     const needs = next ? NEEDS[next](s) : [];
@@ -321,7 +321,7 @@ const Cupid = (() => {
   }
   // 레벨이 올랐으면 새 레벨 정보를 돌려주고 기록한다
   function checkLevelUp() {
-    const lv = level(), prev = loadState('qup_cupid_lv', 0);
+    const lv = level(stats(), false), prev = loadState('qup_cupid_lv', 0);
     saveState('qup_cupid_lv', Math.max(prev, lv.i));
     return lv.i > prev ? lv : null;
   }
@@ -576,7 +576,7 @@ const Cupid = (() => {
     // ---------- 채팅 목록 ----------
     function listHtml() {
       const sv = Cupid.serverOn(), state = Cupid.serverState();
-      if (sv && !state.loaded) return `${levelHtml()}<div class="empty-state"><div class="card-title">화살을 불러오는 중이에요</div></div>`;
+      if (sv && !state.loaded) return `<div class="empty-state"><div class="card-title">화살을 불러오는 중이에요</div></div>`;
       const rows = chats.map(ch => {
         const f = Cupid.flowOf(ch), last = ch.messages[ch.messages.length - 1];
         return `
@@ -596,7 +596,6 @@ const Cupid = (() => {
           </button></div>`;
       }).join('');
       return `
-        ${levelHtml()}
         <div class="section-head"><h2 class="section-title">주선자 1:1 채팅</h2><span class="section-sub">화살이 오면 방이 열려요</span></div>
         ${sv && state.error ? `<div class="empty-state"><div class="card-title">서버에 연결하지 못했어요</div><div class="card-sub">${E(state.error)}</div><button class="btn btn-sm" style="margin-top:10px;" onclick="reloadServer()">다시 불러오기</button></div>` : ''}
         ${rows || (sv && state.error ? '' : `<div class="empty-state"><div class="card-title">아직 채팅이 없어요</div><div class="card-sub">탐색에서 화살을 쏘거나, 내 지인에게 화살이 도착하면 여기에 열려요.</div></div>`)}

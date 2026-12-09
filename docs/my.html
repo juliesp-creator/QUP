@@ -177,11 +177,10 @@
           ${m.idealType || m.ideal ? `<div class="card-sub">이상형 · ${e(m.idealType || m.ideal)}</div>` : ''}
           ${(m.hobbies && m.hobbies.length) || extra.length
             ? `<div class="tags-row" style="margin:8px 0 0;">${(m.hobbies || []).map(h => `<span class="tag">#${e(h)}</span>`).join('')}${extra.map(x => `<span class="tag">${e(x)}</span>`).join('')}</div>` : ''}
-          <div class="card-actions" style="margin-top:12px;">
+          <div class="card-actions friend-actions" style="margin-top:12px;">
             ${m.status === '주선자 조율 중' || m.status === '화살 도착'
               ? `<button class="btn btn-sm" onclick="location.href='chat.html'">주선자 채팅 가기</button>` : ''}
             <button class="btn btn-sm" onclick="openProfileDetail('${m.id}')">상세보기</button>
-            <span style="flex:1;"></span>
             <button class="btn btn-sm" onclick="openAddFriendSheet('${m.id}')">수정</button>
             <button class="btn btn-sm" onclick="deleteFriend('${m.id}')">삭제</button>
           </div>
