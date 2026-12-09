@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>큡(Qup) · 내 화살통</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). 이 파일에서는 renderPage()만 수정하세요. -->
+  <script src="data.js"></script>
+  <script src="shared.js"></script>
+  <script>
+    mountShell('my');
+
+    // ===== 내 화살통 (담당: ____) =====
+    function renderPage() {
+      document.getElementById('app-main').innerHTML = `
+        <div class="section-head"><h2 class="section-title">내 주선자 레벨</h2></div>
+        <div class="lv-card">
+          <div class="pixel-avatar"><img src="${AVATARS[1]}" alt="Lv.1 수습 큐피트" /></div>
+          <div style="flex:1; min-width:0;">
+            <div class="badge-row"><span class="pixel-badge dark">Lv.1</span></div>
+            <div class="card-title">수습 큐피트</div>
+            <div class="lv-bar"><i style="width:0%"></i></div>
+            <div class="lv-line">다음 Lv.2까지 · 첫 매칭 성사 0 / 1</div>
+          </div>
+        </div>
+        <div class="pixel-card" style="margin-top:12px; padding:4px 14px;">
+          ${LEVELS.map(l => `
+            <div class="lv-row ${l.img ? '' : 'locked'}">
+              <div class="lv-thumb">${l.img ? `<img src="${l.img}" alt="${l.lv}" />` : (l.lv === 'Hidden' ? '?' : l.lv.replace('Lv.', ''))}</div>
+              <div style="flex:1; min-width:0;">
+                <div class="lv-name">${l.lv} ${l.name}</div>
+                <div class="lv-line">${l.alias} · 아이템: ${l.item}</div>
+                <div class="lv-line" style="color:var(--text);">조건 ${l.cond}</div>
+                <div class="lv-line" style="color:var(--text);">혜택 ${l.perk}</div>
+              </div>
+            </div>`).join('')}
+        </div>
+
+        <div class="section-head">
+          <h2 class="section-title">내 화살통 (지인 관리)</h2>
+          <button class="btn btn-dark btn-sm" onclick="openAddFriendSheet()">+ 새 지인</button>
+        </div>
+        ${myFriends.map(m => `
+          <div class="pixel-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <span style="font-family:var(--font-pixel); font-size:15px; font-weight:700;">${m.name}</span>
+              <span class="pixel-badge ${m.status === '주선자 조율 중' ? 'dark' : ''}">${m.status}</span>
+            </div>
+            <div class="card-sub">${m.meta} · ${m.job}</div>
+            <div class="quote-box" style="margin-bottom:0;">${m.quote}</div>
+          </div>`).join('')}
+
+        <div class="section-head">
+          <h2 class="section-title">주선자 1:1 채팅</h2>
+          <span class="section-sub">크루 간 조율</span>
+        </div>
+        ${chats.map(ch => `
+          <div class="pixel-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <strong style="font-family:var(--font-pixel); font-size:13px;">${ch.partnerCrew}</strong>
+              <span class="pixel-badge">${ch.pairLabel}</span>
+            </div>
+            <div class="chat-log">
+              ${ch.messages.map(msg => `<div class="chat-msg ${msg.from}">${msg.text}</div>`).join('')}
+            </div>
+            <div class="chat-input-row">
+              <input type="text" class="input" id="chat-input-${ch.id}" placeholder="크루에게 답장 남기기" onkeydown="if(event.key==='Enter') sendChatMsg('${ch.id}')" />
+              <button class="btn btn-dark btn-sm" onclick="sendChatMsg('${ch.id}')">전송</button>
+            </div>
+          </div>`).join('')}`;
+    }
+    renderPage();
+  </script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>큡(Qup) · 홈</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). 이 파일에서는 renderPage()만 수정하세요. -->
+  <script src="data.js"></script>
+  <script src="shared.js"></script>
+  <script>
+    mountShell('home');
+
+    // ===== 홈 화면 (담당: ____) =====
+    function renderPage() {
+      const rec = INITIAL_CANDIDATES[3];
+      document.getElementById('app-main').innerHTML = `
+        <div class="hero-card">
+          <img class="hero-img" src="chunsik-pixel.png" alt="화살 쏘는 픽셀 춘식이" />
+          <div style="flex:1; min-width:0;">
+            <div class="hero-bubble">오늘도 춘식이가 화살 배달 중</div>
+            <div class="hero-stats">
+              <div class="hero-stat" onclick="location.href='likes.html'">쏜 화살<strong>${sentCount}</strong></div>
+              <div class="hero-stat" onclick="location.href='my.html'">받은 화살<strong>2</strong></div>
+              <div class="hero-stat" onclick="location.href='my.html'">조율 중<strong>${chats.length}</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <h2 class="section-title">방금 올라온 크루 픽</h2>
+          <span class="section-sub" onclick="location.href='feed.html'">전체 보기 &gt;</span>
+        </div>
+        <div class="h-scroll">
+          ${INITIAL_CANDIDATES.map(c => `
+            <div class="mini-card" onclick="location.href='feed.html'">
+              <div class="badge-row">
+                <span class="pixel-badge">${c.region}</span>
+                <span class="pixel-badge dark">${c.chemi}%</span>
+              </div>
+              <div style="font-family:var(--font-pixel); font-size:14.5px; font-weight:700; margin:6px 0 2px;">${c.name} · ${c.age}</div>
+              <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">${c.job}</div>
+              <div style="font-size:12.5px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${c.quote}</div>
+            </div>`).join('')}
+        </div>
+
+        <div class="section-head">
+          <h2 class="section-title">내 지인과 케미 추천</h2>
+          <span class="section-sub">알고리즘 매칭 TOP</span>
+        </div>
+        <div class="pixel-card">
+          <div class="badge-row" style="margin-bottom:8px;">
+            <span class="pixel-badge dark">케미 ${rec.chemi}%</span>
+            <span class="pixel-badge">생활권 · 운동 취향 일치</span>
+          </div>
+          <div style="font-family:var(--font-pixel); font-size:15px; font-weight:700;">${rec.name} · ${rec.age}세 (${rec.job})</div>
+          <div class="quote-box">${rec.quote}</div>
+          <button class="btn btn-dark" style="width:100%;" onclick="openArrowSheet('${rec.id}')">내 지인으로 바로 화살 쏘기</button>
+        </div>`;
+    }
+    renderPage();
+  </script>
+</body>
+</html>

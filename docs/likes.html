@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>큡(Qup) · 찜</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). 이 파일에서는 renderPage()만 수정하세요. -->
+  <script src="data.js"></script>
+  <script src="shared.js"></script>
+  <script>
+    mountShell('likes');
+
+    // ===== 찜 화면 (담당: ____) =====
+    function renderPage() {
+      const items = INITIAL_CANDIDATES.filter(c => likes.includes(c.id));
+      document.getElementById('app-main').innerHTML = `
+        <div class="section-head">
+          <h2 class="section-title">내가 찜한 크루 픽</h2>
+          <span class="section-sub">${items.length}명</span>
+        </div>
+        ${items.length ? items.map(cardHtml).join('') : `
+          <div class="empty-state">
+            <div style="font-family:var(--font-pixel); margin-bottom:6px;">아직 찜한 크루 픽이 없어요</div>
+            <div style="font-size:13px; color:var(--muted); margin-bottom:14px;">크루 픽 탭에서 눈여겨볼 지인을 찜해 보세요.</div>
+            <button class="btn btn-dark btn-sm" onclick="location.href='feed.html'">크루 픽 둘러보기</button>
+          </div>`}`;
+    }
+    renderPage();
+  </script>
+</body>
+</html>

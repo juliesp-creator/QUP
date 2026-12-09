@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>큡(Qup) · 크루 픽</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). 이 파일에서는 renderPage()만 수정하세요. -->
+  <script src="data.js"></script>
+  <script src="shared.js"></script>
+  <script>
+    mountShell('feed');
+
+    // ===== 크루 픽 탐색 피드 (담당: ____) =====
+    let currentFilter = 'all';
+    const FILTERS = ['전체', '판교·분당', '서울', '여성', '남성'];
+
+    function setFilter(f) { currentFilter = f; renderPage(); }
+
+    function renderPage() {
+      const list = INITIAL_CANDIDATES.filter(c => currentFilter === 'all' || c.region === currentFilter || c.gender === currentFilter);
+      document.getElementById('app-main').innerHTML = `
+        <div class="filter-row">
+          ${FILTERS.map(f => {
+            const key = f === '전체' ? 'all' : f;
+            return `<button class="chip ${currentFilter === key ? 'active' : ''}" onclick="setFilter('${key}')">${f}</button>`;
+          }).join('')}
+        </div>
+        ${list.map(cardHtml).join('')}`;
+    }
+    renderPage();
+  </script>
+</body>
+</html>
