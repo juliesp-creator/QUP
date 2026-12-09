@@ -44,22 +44,22 @@ const INITIAL_CANDIDATES = [
     crew: '카카오모빌리티 jay.pl 크루 보증', crewLv: 3,
     quote: '일할 땐 똑 부러지는데 주말엔 전시회랑 브런치 좋아하는 차분하고 쿨한 성격이에요. 이야기 잘 들어주고 연락 템포 빠릅니다.',
     tags: ['전시·건축', '비흡연', '연락칼답'], chemi: 89,
-    residence: '판교', height: 165, school: '이화여대', idealType: '유머 있고 대화가 잘 통하는 사람', photos: [], hobbies: ['전시', '브런치', '여행'], smoking: '비흡연', drinking: '가끔', religion: '비공개', demoContact: 'jisu.demo' },
+    residence: '판교', height: 165, school: '이화여대', idealType: '유머 있고 대화가 잘 통하는 사람', photos: ['photos/jisu.jpg'], hobbies: ['전시', '브런치', '여행'], smoking: '비흡연', drinking: '가끔', religion: '비공개', demoContact: 'jisu.demo' },
   { id: 'c2', status: '화살 도착', name: '도현 (가명)', age: 32, gender: '남성', region: '서울', job: '핀테크 백엔드 개발자',
     crew: '카카오뱅크 kevin.da 크루 보증', crewLv: 1,
     quote: '말이 예쁘고 주변 사람 잘 챙겨요. 주말마다 한강 러닝 뛰고 요리 해먹는 갓생러입니다.',
     tags: ['한강러닝', '요리잘함', '180cm'], chemi: 94,
-    residence: '서울 성수', height: 180, school: '한양대', idealType: '활동적이고 밝은 사람', photos: [], hobbies: ['러닝', '요리', '독서'], smoking: '비흡연', drinking: '가끔', religion: '무교', demoContact: 'dohyun.demo' },
+    residence: '서울 성수', height: 180, school: '한양대', idealType: '활동적이고 밝은 사람', photos: ['photos/dohyun.jpg'], hobbies: ['러닝', '요리', '독서'], smoking: '비흡연', drinking: '가끔', religion: '무교', demoContact: 'dohyun.demo' },
   { id: 'c3', status: '탐색 중', name: '서연 (가명)', age: 30, gender: '여성', region: '서울', job: '건축 인테리어 디자이너',
     crew: '카카오엔터테인먼트 luna.ds 크루 보증', crewLv: 5,
     quote: '감각 좋고 유머 코드가 엄청 웃겨요. 시끄러운 술자리보다 조용한 와인바나 여행 즐기는 편이에요.',
     tags: ['미감좋음', '와인·여행', '댕집사'], chemi: 86,
-    residence: '서울 마포', height: 168, school: '홍익대', idealType: '차분하고 센스 있는 사람', photos: [], hobbies: ['와인', '여행', '반려견'], smoking: '비흡연', drinking: '가끔', religion: '무교', demoContact: 'seoyeon.demo' },
+    residence: '서울 마포', height: 168, school: '홍익대', idealType: '차분하고 센스 있는 사람', photos: ['photos/seoyeon.jpg'], hobbies: ['와인', '여행', '반려견'], smoking: '비흡연', drinking: '가끔', religion: '무교', demoContact: 'seoyeon.demo' },
   { id: 'c4', status: '주선자 조율 중', name: '태윤 (가명)', age: 31, gender: '남성', region: '판교·분당', job: '대기업 전략기획',
     crew: '카카오페이 min.bz 크루 보증', crewLv: 3,
     quote: '성격이 둥글고 상대방 이야기 잘 들어줘요. 분당 살아서 판교·강남 쪽 퇴근 후 만남 편합니다.',
     tags: ['분당거주', '경청왕', '테니스'], chemi: 92,
-    residence: '분당', height: 176, school: '연세대', idealType: '밝고 배려 깊은 사람', photos: [], hobbies: ['테니스', '독서', '맛집'], smoking: '비흡연', drinking: '자주', religion: '비공개' }
+    residence: '분당', height: 176, school: '연세대', idealType: '밝고 배려 깊은 사람', photos: ['photos/taeyun.jpg'], hobbies: ['테니스', '독서', '맛집'], smoking: '비흡연', drinking: '자주', religion: '비공개' }
 ];
 
 // 내 지인 (내 화살통)
