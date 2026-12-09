@@ -18,23 +18,67 @@
     mountShell('feed');
 
     // ===== 탐색 리스트 (피드) =====
-    // 상단 필터 칩: 성별 · 나이대 · 활동 지역 · 키워드 (현재는 지역/성별만 구현 — 나이대, 키워드 추가 필요)
+    // 상단 필터 칩: 성별 · 나이대 · 활동 지역 · 키워드(매력 태그)
     // 카드는 card.js의 cardHtml(c), 화살 쏘기 시트는 arrow.js
-    let currentFilter = 'all';
-    const FILTERS = ['전체', '판교·분당', '서울', '여성', '남성'];
 
-    function setFilter(f) { currentFilter = f; renderPage(); }
+    // 나이대: 20~26 / 27~29 / 30~36 / 37~39. 그 밖의 나이는 '40대'처럼 십 단위로 묶는다.
+    const AGE_GROUPS = ['20대 초-중', '20대 후반', '30대 초-중', '30대 후반'];
+    function ageGroup(age) {
+      const decade = Math.floor(age / 10) * 10;
+      if (decade !== 20 && decade !== 30) return `${decade}대`;
+      return `${decade}대 ${age % 10 >= 7 ? '후반' : '초-중'}`;
+    }
+
+    const FILTERS = [
+      { key: 'gender', label: '성별', options: () => ['여성', '남성'], match: (c, v) => c.gender === v },
+      { key: 'ageGroup', label: '나이대', options: () => AGE_GROUPS, match: (c, v) => ageGroup(c.age) === v },
+      { key: 'region', label: '활동 지역', options: () => [...new Set(INITIAL_CANDIDATES.map((c) => c.region))], match: (c, v) => c.region === v },
+      // 매력 태그는 주선자 한줄평에서 AI가 추출할 예정. 지금은 data.js의 tags를 그대로 쓴다.
+      { key: 'keyword', label: '키워드', options: () => [...new Set(INITIAL_CANDIDATES.flatMap((c) => c.tags))], match: (c, v) => c.tags.includes(v) },
+    ];
+    let filters = loadState('qup_millie_feed_filters', {});
+
+    function setFilter(key, value) {
+      if (value) filters[key] = value; else delete filters[key];
+      saveState('qup_millie_feed_filters', filters);
+      closeSheet('option-sheet');
+      renderPage();
+    }
+
+    function resetFilters() {
+      filters = {};
+      saveState('qup_millie_feed_filters', filters);
+      renderPage();
+    }
+
+    function openFilter(key) {
+      ensureCardSheets();
+      const f = FILTERS.find((x) => x.key === key);
+      document.getElementById('option-sheet-title').textContent = f.label;
+      document.getElementById('option-sheet-body').innerHTML = ['전체', ...f.options()].map((opt) => {
+        const active = (filters[key] || '전체') === opt;
+        const value = opt === '전체' ? '' : opt;
+        return `<button class="chip ${active ? 'active' : ''}" onclick='setFilter("${key}", ${JSON.stringify(value)})'>${escHtml(opt)}</button>`;
+      }).join('');
+      document.getElementById('option-sheet').classList.add('open');
+    }
 
     function renderPage() {
-      const list = INITIAL_CANDIDATES.filter(c => currentFilter === 'all' || c.region === currentFilter || c.gender === currentFilter);
+      const list = INITIAL_CANDIDATES.filter((c) => FILTERS.every((f) => !filters[f.key] || f.match(c, filters[f.key])));
+      const anyFilter = Object.keys(filters).length > 0;
       document.getElementById('app-main').innerHTML = `
         <div class="filter-row">
-          ${FILTERS.map(f => {
-            const key = f === '전체' ? 'all' : f;
-            return `<button class="chip ${currentFilter === key ? 'active' : ''}" onclick="setFilter('${key}')">${f}</button>`;
-          }).join('')}
+          ${FILTERS.map((f) => `
+            <button class="chip ${filters[f.key] ? 'active' : ''}" onclick="openFilter('${f.key}')">
+              ${escHtml(filters[f.key] || f.label)} ▾
+            </button>`).join('')}
+          ${anyFilter ? `<button class="chip" onclick="resetFilters()">초기화</button>` : ''}
         </div>
-        ${list.map(cardHtml).join('')}`;
+        ${list.length ? list.map((c) => cardHtml(c)).join('') : `
+          <div class="empty-state">
+            <div style="font-family:var(--font-pixel); margin-bottom:6px;">조건에 맞는 지인이 없어요</div>
+            <div style="font-size:13px; color:var(--muted);">필터를 바꾸거나 초기화해 보세요.</div>
+          </div>`}`;
     }
     renderPage();
   </script>
