@@ -7,6 +7,10 @@
 // 화살 상태: CUPID_REVIEW(상대 주선자 확인 중) → CUPID_DECLINED(주선자 거절, 주선자끼리만 앎)
 //           → WAITING(당사자 응답 대기, 7일) → MATCHED / DECLINED / EXPIRED
 // 같은 조합(내 지인 ↔ 상대)에는 결과와 상관없이 다시 쏠 수 없다.
+//
+// 크루 로그인 상태(서버 모드): 화살은 서버(QupApi.sendArrow / sentArrows / receivedArrows / reviewArrow, ley.im)에 저장하고,
+// 이 기기에는 마지막으로 받은 목록만 캐시한다. 상태 변화·7일 기한·재제안 금지·결과 공개는 서버가 정한다.
+// 로그아웃 상태(목업 모드): 지금처럼 이 기기(localStorage)에만 저장하고 invite.html 시뮬레이션으로 상태를 바꾼다.
 // ============================================================
 
 let selectedCandidateId = null;
@@ -25,8 +29,14 @@ function millieKey(base) {
   return crewLoggedIn() ? `${base}:u:${u.id ?? u.email}` : base;
 }
 
+// 서버 모드: 크루 로그인을 했고 서버 연결 코드(qup-api.js)를 불러온 화면
+function serverMode() { return typeof QupApi !== 'undefined' && QupApi.loggedIn && crewLoggedIn(); }
+
 let arrows = loadState(millieKey('qup_millie_arrows'), []);
 function saveArrows() { saveState(millieKey('qup_millie_arrows'), arrows); }
+// 내 지인에게 온 화살 (서버 모드에서만): 상대 크루가 쏜 화살을 내가 확인(OK/거절)한다
+let receivedArrows = loadState(millieKey('qup_millie_received'), []);
+function saveReceived() { saveState(millieKey('qup_millie_received'), receivedArrows); }
 
 // ---------- 탐색 후보 ----------
 // 크루 로그인 상태면 서버에 등록된 다른 크루의 지인(QupApi.allProfiles)을 쓰고, 아니면 data.js 목업을 쓴다.
@@ -73,7 +83,7 @@ function fromServerProfile(p) {
 }
 
 // 서버에서 탐색 후보를 받아 캐시한다. 바뀐 게 있으면 true.
-// 내 지인은 뺀다: 서버가 등록한 크루(ownerId)를 주면 그걸로, 아니면 내 지인 id로 거른다.
+// 내 지인은 뺀다: 서버의 mine(내가 등록한 지인인지)으로 거르고, 없으면 ownerId, 그것도 없으면 내 지인 id로 거른다.
 async function refreshCandidates() {
   if (typeof QupApi === 'undefined' || !QupApi.loggedIn) return false;
   const me = QupApi.user || {};
@@ -81,11 +91,71 @@ async function refreshCandidates() {
   const mine = new Set(myFriends.map((m) => String(m.id)));
   const all = await QupApi.allProfiles();
   const list = (all || [])
-    .filter((p) => (p.ownerId != null ? String(p.ownerId) !== String(myId) : !mine.has(String(p.id))))
+    .filter((p) => (typeof p.mine === 'boolean' ? !p.mine
+      : p.ownerId != null ? String(p.ownerId) !== String(myId) : !mine.has(String(p.id))))
     .map(fromServerProfile);
   const before = JSON.stringify(serverCandidates());
   saveState(millieKey(SERVER_CANDS_KEY), { list, at: Date.now() });
   return JSON.stringify(list) !== before;
+}
+
+// ---------- 서버 화살 ----------
+// 서버 화살: { id, fromProfileId, toProfileId, from, to, fromDeleted, toDeleted, memo, status, result, createdAt, reviewedAt, expiresAt, decidedAt }
+// from / to 는 두 지인의 프로필(카드에 보이는 값). 없으면 내 지인 목록·탐색 후보에서 찾는다.
+const toIso = (t) => (t == null ? null : new Date(typeof t === 'number' && t < 1e12 ? t * 1000 : t).toISOString());
+function crewOf(p) { return p ? fromServerProfile(p).crew : ''; }
+
+// 내가 쏜 화살 → 화면이 쓰는 모양 (fromId = 내 지인, toId = 상대 지인)
+function fromServerArrow(a) {
+  const from = a.from || {}, to = a.to || {};
+  const fromId = String(a.fromProfileId ?? from.id ?? '');
+  const toId = String(a.toProfileId ?? to.id ?? '');
+  const mine = myFriends.find((m) => String(m.id) === fromId);
+  const cand = to.name ? null : findCandidate(toId);
+  return {
+    id: String(a.id), server: true,
+    fromId, fromName: a.fromDeleted ? null : (from.name || (mine && mine.name) || ''),
+    fromDeleted: !!a.fromDeleted, toDeleted: !!a.toDeleted,
+    toId, toName: to.name || (cand && cand.name) || '상대 지인', toCrew: to.name ? crewOf(to) : (cand ? cand.crew : ''),
+    memo: a.memo || '', status: a.status, result: a.result ?? null,
+    createdAt: toIso(a.createdAt), expiresAt: toIso(a.expiresAt),
+  };
+}
+
+// 내 지인에게 온 화살 → 화면이 쓰는 모양 (fromId = 상대 지인, toId = 내 지인)
+function fromServerReceived(a) {
+  const from = a.from || {}, to = a.to || {};
+  const toId = String(a.toProfileId ?? to.id ?? '');
+  const mine = myFriends.find((m) => String(m.id) === toId);
+  return {
+    id: String(a.id), server: true,
+    fromId: String(a.fromProfileId ?? from.id ?? ''), from: a.fromDeleted ? null : from,
+    fromName: a.fromDeleted ? null : (from.name || ''), fromCrew: crewOf(from),
+    fromDeleted: !!a.fromDeleted,
+    toId, toName: to.name || (mine && mine.name) || '',
+    memo: a.memo || '', status: a.status, result: a.result ?? null,
+    createdAt: toIso(a.createdAt), expiresAt: toIso(a.expiresAt),
+  };
+}
+
+// 서버에서 쏜 화살 · 받은 화살을 받아 캐시한다. 바뀐 게 있으면 true.
+async function refreshArrows() {
+  if (!serverMode()) return false;
+  const [sent, received] = await Promise.all([QupApi.sentArrows(), QupApi.receivedArrows()]);
+  const nextSent = (sent || []).map(fromServerArrow);
+  const nextReceived = (received || []).map(fromServerReceived);
+  const changed = JSON.stringify([nextSent, nextReceived]) !== JSON.stringify([arrows, receivedArrows]);
+  arrows = nextSent; receivedArrows = nextReceived;
+  saveArrows(); saveReceived();
+  return changed;
+}
+
+// 받은 화살 확인 (상대 크루가 보낸 화살을 내 지인에게 넘길지). OK면 두 당사자에게 수락 링크가 간다.
+async function reviewReceived(id, ok) {
+  const updated = await QupApi.reviewArrow(id, ok);
+  const i = receivedArrows.findIndex((a) => a.id === String(id));
+  if (i >= 0 && updated) receivedArrows[i] = fromServerReceived(updated);
+  saveReceived();
 }
 
 // 내 지인을 삭제하면(my.html) 그 지인이 쏜 화살은 '삭제된 지인'으로 남긴다.
@@ -95,6 +165,7 @@ const isFromDeleted = (a) => !!a.fromDeleted;
 // 삭제로 보는 조건: 지금 내 지인 목록이 이 계정의 목록일 때만.
 // 로그인했는데 서버 목록을 아직 못 받아 목업 목록이 남아 있으면(사내망 등) 겹치는 지인이 하나도 없으니 건너뛴다.
 (function markDeletedFriends() {
+  if (crewLoggedIn()) return; // 서버 모드: 서버가 fromDeleted를 내려 준다
   const ids = new Set(myFriends.map((m) => m.id));
   const known = arrows.filter((a) => !a.fromDeleted).map((a) => a.fromId);
   if (myFriends.length && known.length && !known.some((id) => ids.has(id))) return;
@@ -130,6 +201,7 @@ function takenPairs() {
 }
 function isBlocked(friendId, candidateId) {
   if (arrows.some((a) => a.fromId === friendId && a.toId === candidateId)) return true;
+  if (receivedArrows.some((a) => a.toId === friendId && a.fromId === candidateId)) return true;
   const m = myFriends.find((x) => x.id === friendId), c = findCandidate(candidateId);
   return !!(m && c && takenPairs().has(`${baseName(m.name)}|${baseName(c.name)}`));
 }
@@ -170,7 +242,7 @@ function ensureArrowSheet() {
         <div id="arrow-my-options"></div>
         <span class="field-label">2. 왜 어울리는지 한 줄 메모</span>
         <input type="text" class="input" id="arrow-memo" maxlength="${MEMO_MAX}" placeholder="예: 둘 다 러닝 좋아하고 분당 거주라 잘 맞을 것 같아요 (${MEMO_MAX}자 이내)" />
-        <button class="btn btn-dark" style="width:100%; margin-top:14px;" onclick="submitArrow()">3. 화살 쏘기</button>
+        <button class="btn btn-dark" id="arrow-submit" style="width:100%; margin-top:14px;" onclick="submitArrow()">3. 화살 쏘기</button>
       </div>
     </div>`);
 }
@@ -206,12 +278,30 @@ function renderArrowOptions() {
 }
 function selectMyFriend(id) { selectedMyFriendId = id; renderArrowOptions(); }
 
-function submitArrow() {
+let arrowSending = false;
+async function submitArrow() {
   const c = findCandidate(selectedCandidateId);
   const m = myFriends.find(x => x.id === selectedMyFriendId);
-  if (!c || !m) return;
+  if (!c || !m || arrowSending) return;
   if (isBlocked(m.id, c.id)) { showToast('이미 화살을 주고받은 조합이에요'); return; }
   const memo = document.getElementById('arrow-memo').value.trim().slice(0, MEMO_MAX) || '둘이 취향이랑 생활권이 잘 맞을 것 같아 추천해요!';
+
+  if (serverMode()) {
+    // 서버에 보낸다. 같은 조합 다시 쏘기·같은 성별 등은 서버가 막는다(오류 문구를 그대로 보여 준다).
+    const btn = document.getElementById('arrow-submit');
+    arrowSending = true; btn.disabled = true; btn.textContent = '보내는 중...';
+    try {
+      arrows.unshift(fromServerArrow(await QupApi.sendArrow(m.id, c.id, memo)));
+      saveArrows();
+    } catch (e) {
+      showToast(e.message && e.message.length <= 40 ? e.message : '화살을 보내지 못했어요');
+      return;
+    } finally {
+      arrowSending = false; btn.disabled = false; btn.textContent = '3. 화살 쏘기';
+    }
+    openChatAfterArrow(m, c, memo);
+    return;
+  }
 
   arrows.unshift({
     id: 'a_' + Date.now(),
@@ -224,7 +314,11 @@ function submitArrow() {
     expiresAt: null,
   });
   saveArrows();
+  openChatAfterArrow(m, c, memo);
+}
 
+// 화살을 쏘면 상대 크루와의 1:1 채팅방을 연다 (chat.html, serina.de)
+function openChatAfterArrow(m, c, memo) {
   sentCount += 1;
   saveState('qup_bw_sent_count', sentCount);
   chats.unshift({
