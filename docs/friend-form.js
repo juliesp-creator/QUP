@@ -12,7 +12,7 @@
 
 const FF_MAX_PHOTOS = 3;
 // 사진 추천 서버 주소. 개발 중에는 localStorage 'qup_photo_api'로 바꿀 수 있다 (예: http://localhost:8787)
-const FF_PHOTO_API = loadState('qup_photo_api', 'https://qup-photo.qup-photo-worker.workers.dev');
+const FF_PHOTO_API = typeof QUP_API !== 'undefined' ? QUP_API : loadState('qup_photo_api', 'https://qup-photo.qup-photo-worker.workers.dev');
 const FF_OPTIONS = {
   gender: ['여성', '남성'],
   drinking: ['안 마심', '가끔', '자주', '비공개'],
@@ -498,7 +498,29 @@ async function submitNewFriend() {
     meta: `${age}세 · ${ffChoice.gender} · ${v('residence')}`, quote: summary.text, ideal: v('idealType')
   };
 
-  const next = prev ? myFriends.map((x) => (x.id === prev.id ? friend : x)) : [friend, ...myFriends];
+  // 크루 로그인 상태면 서버에 저장하고, 서버가 돌려준 프로필(사진은 서버 주소)로 바꾼다
+  let saved = friend;
+  if (typeof QupApi !== 'undefined' && QupApi.loggedIn) {
+    const btn = document.getElementById('ff-submit');
+    const label = btn.textContent;
+    ffSaving = true;
+    btn.disabled = true;
+    btn.textContent = '서버에 저장하는 중...';
+    try {
+      saved = await QupApi.saveProfile(friend, prev ? prev.id : null);
+    } catch (e) {
+      showToast('저장하지 못했어요');
+      ffSetError('photos', '');
+      alert(e.message);
+      return;
+    } finally {
+      ffSaving = false;
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+
+  const next = prev ? myFriends.map((x) => (x.id === prev.id ? saved : x)) : [saved, ...myFriends];
   try {
     localStorage.setItem('qup_bw_my_friends', JSON.stringify(next));
   } catch {
