@@ -67,7 +67,7 @@ function mountShell(activeTab, opts = {}) {
        </button></span>`
     : '<span class="crew-pill">크루 인증 ON</span>';
   // opts.mascot: 앱 이름 옆에 춘식이 / opts.soft: 부드러운 테마(soft.css) 사용
-  const logo = `<span class="brand-logo"><img class="brand-wordmark" src="qup-logo.png" alt="Qup" />${opts.mascot ? '<img class="brand-mascot" src="chunsik-head.png" alt="춘식이" />' : ''}</span>`;
+  const logo = `<span class="brand-logo"><img class="brand-wordmark" src="qup-logo.png" alt="Qup" /></span>`;
   if (opts.soft) {
     document.body.classList.add('soft');
     if (!document.querySelector('link[href="soft.css"]')) {

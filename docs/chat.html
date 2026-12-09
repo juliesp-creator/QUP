@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>큡(Qup) · 주선자 채팅</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=block" />
   <link rel="stylesheet" href="shared.css" />
+  <link rel="stylesheet" href="soft.css" />
   <style>
     /* 이 화면 전용 스타일 (shared.css 토큰만 사용) */
     .lv-stats { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--line); margin-top: 10px; background: var(--surface); }
@@ -61,7 +64,7 @@
     .link-btn { border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; padding: 10px 0; }
   </style>
 </head>
-<body>
+<body class="soft">
   <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). 아래 첫 스크립트는 주선자 채팅·레벨 로직(Cupid), 두 번째는 화면 -->
   <script src="data.js"></script>
   <script src="shared.js"></script>

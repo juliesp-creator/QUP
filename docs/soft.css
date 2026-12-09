@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+html { background: #EFE1C0; }
 /* ============================================================
    Qup 부드러운 테마 (julie.sp) — 흰 배경, 둥근 모서리, 큼직한 글씨
    - mountShell('탭id', { soft: true }) 를 켠 화면에만 적용된다 (body.soft).
@@ -239,8 +239,7 @@ body:has(.sheet-backdrop.open) { overflow: hidden; }   /* 시트가 열려 있�
 
 /* 로고: 날개 달린 화살 Q 워드마크 (둥근 글자, 갈색 + 코랄) */
 body.soft .brand-logo { display: inline-flex; align-items: center; gap: 4px; }
-body.soft .brand-wordmark { height: 34px; width: auto; display: block; }
-body.soft .brand-mascot { height: 40px; }
+body.soft .brand-wordmark { height: 38px; width: auto; display: block; }
 
 /* 카드 버튼: 상세보기 / 찜하기 / 화살 쏘기 사이 여백과 위계 정리 */
 body.soft .pixel-card > button[onclick^="openCardDetail"] {
