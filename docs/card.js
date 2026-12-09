@@ -4,6 +4,7 @@
 // 카드 구성: 지인 사진(기본 공개, photos[0]이 대표) + 주선자 아바타 + [크루 보증] 뱃지 + 관계명 / 나이·직업군·지역 / 주선자 한줄평 / 매력 태그 / 찜 / 상태 뱃지
 //
 // 찜은 내 지인별 폴더로 관리한다: { [내 지인 id]: [상대 id, ...] }
+// 크루 로그인 상태면 서버(QupApi.likes / like / unlike, ley.im)에 저장하고 이 기기에는 캐시만 둔다.
 // shared.js의 likes(전체 찜)는 폴더 합집합으로 맞춰 둬서 탭 바 배지가 그대로 동작한다.
 // ============================================================
 
@@ -52,14 +53,41 @@ function saveFolders() {
 function toggleFolderLike(friendId, candidateId) {
   const list = folderOf(friendId);
   const m = myFriends.find((x) => x.id === friendId);
-  if (list.includes(candidateId)) {
-    likeFolders[friendId] = list.filter((x) => x !== candidateId);
-    showToast(`${firstName(m.name)} 찜 목록에서 뺐어요`);
-  } else {
-    likeFolders[friendId] = [...list, candidateId];
-    showToast(`${firstName(m.name)} 찜 목록에 담았어요`);
-  }
+  const removing = list.includes(candidateId);
+  likeFolders[friendId] = removing ? list.filter((x) => x !== candidateId) : [...list, candidateId];
   saveFolders();
+  showToast(`${firstName(m.name)} 찜 목록${removing ? '에서 뺐어요' : '에 담았어요'}`);
+  if (!serverMode()) return;
+  // 서버 모드: 화면은 먼저 바꾸고 서버에 저장한다. 실패하면 되돌린다.
+  (removing ? QupApi.unlike(friendId, candidateId) : QupApi.like(friendId, candidateId)).catch(() => {
+    likeFolders[friendId] = list;
+    saveFolders();
+    showToast('찜을 저장하지 못했어요');
+    rerender();
+  });
+}
+
+// 서버의 찜을 받아 폴더로 바꾼다. 바뀐 게 있으면 true.
+async function refreshLikes() {
+  if (!serverMode()) return false;
+  const next = {};
+  (await QupApi.likes() || []).forEach((l) => {
+    const k = String(l.myProfileId);
+    (next[k] = next[k] || []).push(String(l.targetProfileId));
+  });
+  const changed = JSON.stringify(next) !== JSON.stringify(likeFolders);
+  likeFolders = next;
+  saveFolders();
+  return changed;
+}
+
+// 탐색 후보 · 찜 · 화살을 서버에서 한 번에 받는다(서버 모드). 바뀐 게 있으면 true, 하나라도 실패하면 오류.
+async function syncServerData() {
+  if (!serverMode()) return false;
+  const results = await Promise.allSettled([refreshCandidates(), refreshLikes(), refreshArrows()]);
+  const failed = results.find((r) => r.status === 'rejected');
+  if (failed) throw failed.reason;
+  return results.some((r) => r.value);
 }
 
 // 찜 버튼: 지인이 1명이면 바로 담고, 여러 명이면 "누구에게 소개해 줄까요?" 시트를 연다

@@ -74,7 +74,7 @@
       if (typeof QupApi === 'undefined' || !QupApi.loggedIn) return;
       feedSync = 'loading';
       try {
-        await refreshCandidates();
+        await syncServerData();   // 탐색 후보 · 찜 · 화살 (card.js)
         feedSync = '';
       } catch (e) {
         feedSync = 'error';

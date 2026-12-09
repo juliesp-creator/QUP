@@ -68,8 +68,12 @@
 
 
     const params = new URLSearchParams(location.search);
+    // 실제 링크: invite.html?t=토큰 → 서버(QupApi.invite / respondInvite)로 보여 주고 응답한다. 로그인 없음.
+    const inviteToken = params.get('t');
+    // 토큰이 없으면 시뮬레이션: 이 기기에 저장된 목업 화살만 쓴다(서버 화살은 서버가 상태를 정해서 여기서 바꾸지 않는다)
+    const simArrows = arrows.filter((a) => !a.server);
     const SAMPLE_ID = 'sample';
-    let arrowId = params.get('arrow') || (arrows[0] && arrows[0].id) || SAMPLE_ID;
+    let arrowId = params.get('arrow') || (simArrows[0] && simArrows[0].id) || SAMPLE_ID;
     let viewer = 'from'; // from = 내 지인(A), to = 크루 보증 프로필(B)
     let pendingDecision = null;
 
@@ -80,7 +84,7 @@
       memo: '둘 다 러닝 좋아하고 생활권이 가까워요', status: 'CUPID_REVIEW', responses: { from: null, to: null },
       createdAt: new Date().toISOString(), expiresAt: null,
     };
-    const current = () => arrows.find((a) => a.id === arrowId) || sampleArrow;
+    const current = () => simArrows.find((a) => a.id === arrowId) || sampleArrow;
     const persist = () => { if (current() !== sampleArrow) saveArrows(); };
 
     // 당사자 두 사람의 프로필 — profileOf()로 감싸서 기준 이름(residence, comment, photos, voucher)으로 읽는다
@@ -155,6 +159,7 @@
       document.getElementById('confirm-sheet').classList.add('open');
     }
     function confirmResponse() {
+      if (inviteToken) { closeSheet('confirm-sheet'); sendServerResponse(pendingDecision === 'ACCEPT'); return; }
       const a = current();
       closeSheet('confirm-sheet');
       if (a.status !== 'WAITING' || a.responses[viewer]) return;
@@ -174,11 +179,11 @@
           <div class="section-title" style="font-size:13px;">프로토타입 시뮬레이션</div>
           <div style="font-size:12px; color:var(--muted);">백엔드가 없어서, 상대 주선자와 상대 당사자의 행동을 여기서 정해요.</div>
 
-          ${arrows.length > 1 ? `
+          ${simArrows.length > 1 ? `
             <div class="sim-row">
               <span class="field-label">화살</span>
               <select class="input" onchange="arrowId = this.value; renderPage();">
-                ${arrows.map((x) => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${escHtml(dispName(arrowFromName(x)))} &gt; ${escHtml(dispName(x.toName))} (${ARROW_LABEL[x.status]})</option>`).join('')}
+                ${simArrows.map((x) => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${escHtml(dispName(arrowFromName(x)))} &gt; ${escHtml(dispName(x.toName))} (${ARROW_LABEL[x.status]})</option>`).join('')}
               </select>
             </div>` : `
             <div class="sim-row" style="font-size:12.5px;">${a === sampleArrow ? '체험용 샘플 · ' : ''}<strong>${escHtml(dispName(A.name))}</strong> &gt; <strong>${escHtml(dispName(B.name))}</strong> · 메모 "${escHtml(a.memo)}"</div>`}
@@ -314,10 +319,108 @@
         <div style="text-align:center; margin-top:16px;"><a class="section-sub" href="likes.html?tab=sent">&lt; 쏜 화살 목록으로</a></div>`;
     }
 
+    // ---------- 실제 링크 (서버) ----------
+    // 응답 모양: { arrow: { status, result, expiresAt }, partner: 상대 지인 프로필, responded, contact } (ley.im qup-api.js)
+    // 필드 이름이 조금 달라도 읽을 수 있게 여러 이름을 차례로 찾아 본다.
+    let invite = null;       // 서버에서 받은 내용 (아래 readInvite 모양)
+    let inviteError = '';
+    let inviteSending = false;
+
+    function readInvite(res) {
+      const d = (res && (res.invite || res)) || {};
+      const a = d.arrow || d.proposal || d;
+      const partnerRaw = d.partner || d.other || d.counterpart || d.profile || null;
+      const partner = partnerRaw ? profileOf(fromServerProfile(partnerRaw)) : null;
+      const myResponse = d.myResponse ?? d.response ?? null;
+      return {
+        status: a.status || d.status || '',
+        result: a.result ?? d.result ?? null,
+        expiresAt: toIso(a.expiresAt ?? d.expiresAt),
+        partner: partner && { ...partner, tags: partner.tags || [], relation: partner.relation || '' },
+        responded: !!(d.responded ?? d.answered ?? (myResponse != null)),
+        deleted: !!(d.deleted || d.fromDeleted || d.toDeleted || a.fromDeleted || a.toDeleted),
+        contact: d.contact || null,
+      };
+    }
+
+    async function loadInvite() {
+      try {
+        invite = readInvite(await QupApi.invite(inviteToken));
+        inviteError = '';
+      } catch (e) {
+        inviteError = e.message || '소개를 불러오지 못했어요.';
+      }
+      renderPage();
+    }
+
+    async function sendServerResponse(accept) {
+      if (inviteSending || !invite || invite.responded) return;
+      inviteSending = true;
+      try {
+        const res = await QupApi.respondInvite(inviteToken, accept);
+        const next = readInvite(res);
+        // 응답 직후 결과가 같이 오면 그대로, 아니면 다시 불러온다
+        if (next.status) invite = { ...invite, ...next, partner: next.partner || invite.partner, responded: true };
+        else await loadInvite();
+        invite.responded = true;
+        showToast('응답을 보냈어요');
+      } catch (e) {
+        showToast(e.message && e.message.length <= 40 ? e.message : '응답을 보내지 못했어요');
+      }
+      inviteSending = false;
+      renderPage();
+    }
+
+    function contactHtml(name, contact) {
+      const digits = String(contact).replace(/[^0-9]/g, '');
+      return `
+        <div class="contact-box">
+          <div style="font-size:13.5px; color:var(--muted);">${escHtml(name)}님 연락처</div>
+          <div class="contact-number">${escHtml(contact)}</div>
+          <div class="card-actions">
+            <a class="btn btn-dark" style="text-decoration:none;" href="tel:${digits}">전화하기</a>
+            <button class="btn" onclick="navigator.clipboard && navigator.clipboard.writeText('${digits}'); showToast('번호를 복사했어요');">번호 복사</button>
+          </div>
+        </div>
+        <div style="font-size:13.5px; color:var(--muted); text-align:center; margin-top:8px;">이 연락처는 이번 소개를 위해서만 전달됐어요. 다른 곳에 공유하지 말아 주세요.</div>`;
+    }
+
+    function serverPartyHtml() {
+      if (inviteError) return notice('소개를 열 수 없어요', escHtml(inviteError));
+      if (!invite) return notice('불러오는 중이에요', '잠시만 기다려 주세요.');
+      const d = invite, partner = d.partner, name = partner ? dispName(partner.name) : '상대';
+      if (d.deleted || !partner) return notice('더 이상 볼 수 없는 소개예요', '상대방의 프로필이 삭제되어 열람할 수 없어요.');
+      if (d.status === 'CUPID_REVIEW' || d.status === 'CUPID_DECLINED') return notice('아직 열 수 없는 소개예요', '주선자 확인이 끝나면 알림으로 알려드려요.');
+      if (d.status === 'WAITING' && !d.responded) {
+        return `
+          <div class="section-title" style="margin-bottom:4px;">${escHtml(name)}님을 소개받아 볼래요?</div>
+          <div style="font-size:13.5px; color:var(--muted); margin-bottom:12px;">주선자들이 두 분이 잘 어울릴 것 같대요. 두 분 모두 좋다고 하면 여성분의 연락처를 남성분께 전달해 드려요.</div>
+          ${profileHtml(partner)}
+          ${d.expiresAt ? `<div class="deadline">${new Date(d.expiresAt).toLocaleDateString('ko-KR')}까지 응답해 주세요</div>` : ''}
+          <div class="card-actions">
+            <button class="btn" onclick="askResponse('REJECT')" ${inviteSending ? 'disabled' : ''}>다음에요</button>
+            <button class="btn btn-dark" onclick="askResponse('ACCEPT')" ${inviteSending ? 'disabled' : ''}>좋아요</button>
+          </div>`;
+      }
+      if (d.status === 'WAITING') return notice('응답을 보냈어요', '상대방도 응답하면 결과를 알려드릴게요.');
+      if (d.status === 'MATCHED') {
+        // 연락처는 받는 사람(남성)의 응답에만 서버가 넣어 준다
+        return (d.contact
+          ? notice(`${escHtml(name)}님과 연결됐어요`, `${escHtml(name)}님의 연락처를 전달받았어요. 먼저 연락해 보세요.`) + contactHtml(name, d.contact)
+          : notice(`${escHtml(name)}님과 연결됐어요`, `${escHtml(name)}님께 내 연락처를 전달했어요. 곧 연락이 올 거예요.`))
+          + `<div style="margin-top:14px;">${profileHtml(partner)}</div>`;
+      }
+      // 거절이든 미응답(기한 만료)이든 똑같이
+      return notice('이번 소개는 연결되지 않았어요.', '다음에 더 좋은 인연으로 찾아올게요.');
+    }
+
     function renderPage() {
-      document.getElementById('app-main').innerHTML = simHtml() + partyHtml() + cupidHtml();
+      document.getElementById('app-main').innerHTML = inviteToken
+        ? `<div class="phone">${serverPartyHtml()}</div>`
+        : simHtml() + partyHtml() + cupidHtml();
     }
     renderPage();
+    if (inviteToken) loadInvite();
   </script>
 </body>
 </html>
