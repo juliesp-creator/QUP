@@ -51,6 +51,20 @@
     body.soft .pair-person .own { margin-top: 6px; font-size: 12.5px; color: #8A7358; line-height: 1.3; word-break: keep-all; }
     body.soft .pair-person .nm { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
     body.soft .pair-person .ds { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+    body.soft .pair-person.other { cursor: pointer; }
+    body.soft .pair-person.other:active { background: #F3E6C6; }
+    body.soft .pair-person .see { margin-top: 8px; font-size: 13px; font-weight: 700; color: #4A3220; }
+    body.soft .photo-strip { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+    body.soft .photo-strip::-webkit-scrollbar { display: none; }
+    body.soft .photo-strip img { flex: 0 0 100%; scroll-snap-align: center; object-fit: cover; width: 100%; height: 100%; }
+    body.soft .pf-info { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; font-size: 14.5px; }
+    body.soft .pf-info em, body.soft .pf-ideal em { font-style: normal; font-weight: 700; color: var(--muted); margin-right: 6px; }
+    body.soft .pf-ideal { margin-top: 10px; font-size: 14.5px; line-height: 1.5; }
+    body.soft .card-title { font-size: 21px; font-weight: 800; margin: 2px 0 2px; }
+    body.soft .card-sub { color: var(--muted); font-size: 15px; }
+    body.soft .badge-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    body.soft .tags-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    body.soft .quote-box { margin-top: 12px; padding: 14px 16px; border-radius: 16px; font-size: 15.5px; line-height: 1.55; }
     body.soft .pair-mid { text-align: center; font-size: 20px; color: #4A3220; }
     body.soft .pair-reasons { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0; }
     body.soft .reason { font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: #7A5A12; border: none; }
@@ -172,6 +186,44 @@
       document.getElementById('notice-sheet').classList.add('open');
     }
 
+    // --- 추천 상대 소개 카드 (추천 카드의 상대 박스를 누르면 열린다) ---
+    function showPairProfile(friendId, candId) {
+      const pr = getRecommendedPairs().find(x => x.friendId === friendId && x.candId === candId);
+      const raw = candidates().find(x => x.id === candId);
+      if (!raw) return;
+      const c = profileOf(raw);
+      const f = profileOf(myFriends.find(x => x.id === friendId));
+      const photos = (c.photos || []).filter(Boolean);
+      const e = escHtml;
+      const info = [['흡연', c.smoking], ['음주', c.drinking], ['종교', c.religion]].filter(r => r[1] && r[1] !== '비공개');
+      if (!document.getElementById('profile-sheet')) {
+        document.body.insertAdjacentHTML('beforeend', `
+          <div class="sheet-backdrop" id="profile-sheet" onclick="if(event.target===this) closeSheet('profile-sheet')">
+            <div class="sheet" role="dialog" aria-modal="true" aria-label="소개 카드">
+              <div class="sheet-title"><span>소개 카드</span><button class="close-btn" onclick="closeSheet('profile-sheet')" aria-label="닫기">✕</button></div>
+              <div id="profile-body"></div>
+            </div>
+          </div>`);
+      }
+      document.getElementById('profile-body').innerHTML = `
+        <div class="card-photo ${photos.length > 1 ? 'multi' : ''}">
+          ${photos.length > 1
+            ? `<div class="photo-strip">${photos.map(u => `<img src="${e(u)}" alt="${e(plain(c.name))} 사진" loading="lazy" />`).join('')}</div><span class="photo-count">${photos.length}장</span>`
+            : profilePhotoHtml(c, `${e(plain(c.name))}님 대표 사진`)}
+          ${pr ? `<div class="photo-badges"><span class="pixel-badge dark">${e(plain(f.name))}와 ${pr.score}%</span></div>` : ''}
+        </div>
+        <h3 class="card-title">${e(c.name)} · ${c.age}세</h3>
+        <div class="card-sub">${[c.job, c.residence].filter(Boolean).map(e).join(' · ')}</div>
+        <div class="badge-row" style="margin-top:10px;">${voucherHtml(c.voucher)}</div>
+        ${c.comment ? `<div class="quote-box">${e(c.comment)}</div>` : ''}
+        ${c.tags.length ? `<div class="tags-row">${c.tags.map(t => `<span class="tag">#${e(t)}</span>`).join('')}</div>` : ''}
+        ${info.length ? `<div class="pf-info">${info.map(r => `<span><em>${r[0]}</em>${e(r[1])}</span>`).join('')}</div>` : ''}
+        ${c.idealType ? `<div class="pf-ideal"><em>이상형</em>${e(c.idealType)}</div>` : ''}
+        ${pr && pr.reasons.length ? `<div class="pair-reasons">${pr.reasons.slice(0, 3).map(r => `<span class="reason">${r}</span>`).join('')}</div>` : ''}
+        <button class="btn btn-dark btn-block" style="margin-top:14px;" onclick="closeSheet('profile-sheet'); shootPair('${friendId}','${candId}')">${e(plain(f.name))}에게 화살 쏘기</button>`;
+      document.getElementById('profile-sheet').classList.add('open');
+    }
+
     // --- 추천 조합에서 바로 화살 쏘기 (arrow.js 시트에 내 지인을 미리 선택) ---
     function shootPair(friendId, candId) {
       openArrowSheet(candId, friendId);
@@ -238,7 +290,7 @@
               <div class="pair-row">
                 <div class="pair-person mine"><span class="who mine">내 지인</span><div class="nm">${plain(f.name)}</div><div class="ds">${f.age}세 · ${f.residence}</div></div>
                 <div class="pair-mid">→</div>
-                <div class="pair-person other"><span class="who">크루 보증</span><div class="nm">${plain(c.name)}</div><div class="ds">${c.age}세 · ${c.residence}</div><div class="own">${c.voucher ? [c.voucher.team, c.voucher.name].filter(Boolean).join(' ') : ''}</div></div>
+                <div class="pair-person other" role="button" tabindex="0" onclick="showPairProfile('${pr.friendId}','${pr.candId}')" onkeydown="if(event.key==='Enter')this.click()" aria-label="${plain(c.name)} 소개 카드 보기"><span class="who">크루 보증</span><div class="nm">${plain(c.name)}</div><div class="ds">${c.age}세 · ${c.residence}</div><div class="own">${c.voucher ? [c.voucher.team, c.voucher.name].filter(Boolean).join(' ') : ''}</div><div class="see">소개 보기 ›</div></div>
               </div>
               <div class="pair-reasons">${pr.reasons.slice(0, 2).map(r => `<span class="reason">${r}</span>`).join('')}</div>
               <div class="pair-break" id="${bid}">${breakdownHtml(pr)}</div>
