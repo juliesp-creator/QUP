@@ -5,17 +5,22 @@
 //
 // 사진: 후보 1~3장, photos[0]이 대표 사진.
 //   2장 이상 올리면 [AI 사진 추천]으로 첫인상이 좋은 사진을 골라 대표로 정할 수 있다.
-//   프로토타입(백엔드 없음)에서는 브라우저 안에서 얼굴 크기·밝기·선명도·가림을 재는 간이 분석으로 대신한다.
-//   실제 서비스에서는 서버에서 비전 AI(예: Gemini)가 표정·구도·배경까지 비교한다.
+//   사진 추천 서버(Cloudflare Worker, Gemini 비전)에 보내 표정·조명·구도·배경을 비교한다.
+//   서버에 닿지 못하면(사내망 차단, 호출 한도 등) 브라우저 안의 간이 분석(얼굴 크기·밝기·선명도·가림)으로 대신한다.
+//   서버 코드는 저장소 밖(qup-photo-worker)에 있고, Gemini 키는 서버 비밀값에만 있다.
 // ============================================================
 
 const FF_MAX_PHOTOS = 3;
+// 사진 추천 서버 주소. 개발 중에는 localStorage 'qup_photo_api'로 바꿀 수 있다 (예: http://localhost:8787)
+const FF_PHOTO_API = loadState('qup_photo_api', 'https://qup-photo.qup-photo-worker.workers.dev');
 const FF_OPTIONS = {
   gender: ['여성', '남성'],
   drinking: ['안 마심', '가끔', '자주', '비공개'],
   smoking: ['비흡연', '흡연', '가끔', '비공개'],
-  religion: ['비공개', '무교', '기독교', '천주교', '불교', '기타']
+  religion: ['비공개', '무교', '기독교', '천주교', '불교', '기타'],
+  relation: ['친구', '직장 동료', '선후배', '가족·친척', '지인', '기타']
 };
+const FF_INTRO_MAX = 1000;
 
 let ffEditingId = null;  // 수정 중인 지인 id (등록이면 null)
 let ffPhotos = [];       // data URL 배열 (리사이즈한 사진)
@@ -117,9 +122,15 @@ function ensureFriendSheet() {
         <input type="text" class="input" id="ff-idealType" maxlength="100" placeholder="예: 대화가 잘 통하고 운동 좋아하는 사람" />
         <div class="ff-err" data-ff-err="idealType"></div>
 
-        <span class="field-label ff-req">주선자 한마디 <span class="ff-count" id="ff-comment-count">0/100</span></span>
-        <textarea class="input" id="ff-comment" maxlength="100" rows="3" placeholder="예: 웃음 코드 잘 맞고 약속 시간 칼같이 지키는 8년 지기"></textarea>
-        <div class="ff-err" data-ff-err="comment"></div>
+        <div class="ff-group">내 지인을 소개합니다</div>
+        <span class="field-label ff-req">이 지인과 나는</span>
+        <div class="ff-chips">${chips('relation')}</div>
+        <div class="ff-err" data-ff-err="relation"></div>
+
+        <span class="field-label ff-req">소개글 <span class="ff-count" id="ff-intro-count">0/${FF_INTRO_MAX}</span></span>
+        <div class="ff-hint">어떤 사람인지 편하게 적어 주세요. 카드에는 AI가 한 줄로 요약해서 보여 줘요.</div>
+        <textarea class="input" id="ff-intro" maxlength="${FF_INTRO_MAX}" rows="7" placeholder="예: 대학 때부터 8년째 알고 지낸 친구예요. 약속 시간을 칼같이 지키고, 웃음 코드가 잘 맞아서 같이 있으면 편해요. 주말엔 한강에서 러닝하고 요리하는 걸 좋아해요."></textarea>
+        <div class="ff-err" data-ff-err="intro"></div>
 
         <div class="ff-group">선택 정보</div>
         <span class="field-label">음주</span>
@@ -141,7 +152,7 @@ function ensureFriendSheet() {
     ffSetError(chip.dataset.ffChip, '');
     ffRenderChips();
   });
-  ['idealType', 'comment'].forEach((k) => document.getElementById('ff-' + k).addEventListener('input', ffUpdateCounts));
+  ['idealType', 'intro'].forEach((k) => document.getElementById('ff-' + k).addEventListener('input', ffUpdateCounts));
   sheet.addEventListener('input', (e) => { if (e.target.id && e.target.id.startsWith('ff-')) ffSetError(e.target.id.slice(3), ''); });
   document.getElementById('ff-file').addEventListener('change', ffOnFiles);
 }
@@ -163,8 +174,9 @@ function openAddFriendSheet(id) {
   val('residence', m?.residence);
   val('hobbies', (m?.hobbies || []).join(', '));
   val('idealType', m?.idealType ?? m?.ideal);
-  val('comment', m?.comment ?? m?.quote);
+  val('intro', m?.intro ?? m?.comment ?? m?.quote); // 예전 데이터는 한마디를 소개글로
   ffChoice.gender = m?.gender || '';
+  ffChoice.relation = m?.relation || '';
   ffChoice.drinking = m?.drinking || '비공개';
   ffChoice.smoking = m?.smoking || '비공개';
   ffChoice.religion = m?.religion || '비공개';
@@ -187,8 +199,8 @@ function ffRenderChips() {
 }
 
 function ffUpdateCounts() {
-  ['idealType', 'comment'].forEach((k) => {
-    document.getElementById(`ff-${k}-count`).textContent = `${document.getElementById('ff-' + k).value.length}/100`;
+  [['idealType', 100], ['intro', FF_INTRO_MAX]].forEach(([k, max]) => {
+    document.getElementById(`ff-${k}-count`).textContent = `${document.getElementById('ff-' + k).value.length}/${max}`;
   });
 }
 
@@ -237,7 +249,9 @@ function ffRenderRec() {
           <li><b>사진 ${i + 1} · ${p.score}점</b><br>${ffEsc(p.good)}${p.tip ? `<br><span class="ff-muted">팁: ${ffEsc(p.tip)}</span>` : ''}</li>`).join('')}
       </ul>
       ${ffSelected !== ffRec.best ? `<button type="button" class="btn btn-sm" style="margin-top:8px;" onclick="ffSelect(${ffRec.best})">추천 사진을 대표로 쓰기</button>` : ''}
-      <div class="ff-note">참고 의견이에요. 최종 선택은 주선자님이 해 주세요. (프로토타입: 얼굴 크기·밝기·선명도·가림을 비교한 간이 분석)</div>
+      <div class="ff-note">참고 의견이에요. 최종 선택은 주선자님이 해 주세요. ${ffRec.source === 'ai'
+        ? '(AI가 표정·조명·구도·배경을 비교했어요)'
+        : '(AI 서버에 연결하지 못해 얼굴 크기·밝기·선명도·가림만 비교한 간이 분석이에요)'}</div>
     </div>`;
 }
 
@@ -277,24 +291,40 @@ async function ffOnFiles(e) {
   if (failed) ffSetError('photos', '사용할 수 없는 사진이 있어 빼고 올렸어요.');
 }
 
-// ---------- AI 사진 추천 (프로토타입: 브라우저 간이 분석) ----------
+// ---------- AI 사진 추천: 서버(Gemini) → 실패하면 간이 분석 ----------
 async function ffRecommend() {
   if (ffPhotos.length < 2 || ffBusy) return;
   ffBusy = true;
   ffRec = null;
   ffRenderPhotos();
   try {
-    const [metrics] = await Promise.all([
-      Promise.all(ffPhotos.map(ffMeasure)),
-      new Promise((r) => setTimeout(r, 900)) // 분석 중 상태가 보이도록 잠깐 기다린다
-    ]);
-    ffRec = ffScore(metrics);
+    ffRec = await ffRecommendByServer().catch(ffRecommendLocal);
     ffSelected = ffRec.best;
   } catch {
     showToast('사진을 분석하지 못했어요. 다시 시도해 주세요');
   }
   ffBusy = false;
   ffRenderPhotos();
+}
+
+async function ffRecommendByServer() {
+  const res = await fetch(`${FF_PHOTO_API}/recommend`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ photos: ffPhotos, gender: ffChoice.gender || null }),
+    signal: AbortSignal.timeout(20000)
+  });
+  const r = await res.json();
+  if (!res.ok || !Array.isArray(r.photos) || r.photos.length !== ffPhotos.length) throw new Error(r.error || 'HTTP ' + res.status);
+  return { ...r, source: 'ai' };
+}
+
+async function ffRecommendLocal() {
+  const [metrics] = await Promise.all([
+    Promise.all(ffPhotos.map(ffMeasure)),
+    new Promise((r) => setTimeout(r, 600)) // 분석 중 상태가 보이도록 잠깐 기다린다
+  ]);
+  return { ...ffScore(metrics), source: 'local' };
 }
 
 // 사진 한 장을 잰다: 피부색 영역(얼굴·목) 크기와 밝기, 그 영역의 선명도, 눈 높이가 가려졌는지
@@ -381,8 +411,33 @@ function ffScore(ms) {
   return { best, reason, photos: photos.map(({ score, good, tip }) => ({ score, good, tip })) };
 }
 
+// ---------- 소개글 요약: 서버(Gemini) → 실패하면 첫 문장 ----------
+// 공통 데이터의 comment(100자 이내, 카드에 보이는 한마디)에 요약을 넣는다.
+async function ffSummarize(text) {
+  try {
+    const res = await fetch(`${FF_PHOTO_API}/summarize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(8000)
+    });
+    const r = await res.json();
+    if (res.ok && r.summary) return { text: String(r.summary).slice(0, 100), source: 'ai' };
+  } catch { /* 서버에 닿지 못함 → 아래 첫 문장 */ }
+  return { text: ffFirstSentence(text), source: 'local' };
+}
+
+function ffFirstSentence(text, max = 60) {
+  const t = String(text).replace(/\s+/g, ' ').trim();
+  const m = t.match(/^.+?[.!?。](?=\s|$)/);
+  const first = (m ? m[0] : t).trim();
+  return first.length > max ? first.slice(0, max - 1) + '…' : first;
+}
+
 // ---------- 저장 ----------
-function submitNewFriend() {
+let ffSaving = false;
+async function submitNewFriend() {
+  if (ffSaving) return;
   const v = (k) => document.getElementById('ff-' + k).value.trim();
   const hobbies = v('hobbies').split(/[,，]/).map((s) => s.trim()).filter(Boolean);
   const age = Number(v('age')), height = Number(v('height'));
@@ -398,7 +453,8 @@ function submitNewFriend() {
   if (!hobbies.length) errors.hobbies = '취미를 1개 이상 적어 주세요.';
   else if (hobbies.length > 5) errors.hobbies = '취미는 5개까지만 적을 수 있어요.';
   if (!v('idealType')) errors.idealType = '이상형을 적어 주세요.';
-  if (!v('comment')) errors.comment = '주선자 한마디를 적어 주세요.';
+  if (!ffChoice.relation) errors.relation = '이 지인과의 관계를 골라 주세요.';
+  if (!v('intro')) errors.intro = '소개글을 적어 주세요.';
 
   document.querySelectorAll('[data-ff-err]').forEach((el) => { el.textContent = errors[el.dataset.ffErr] || ''; });
   const first = Object.keys(errors)[0];
@@ -413,15 +469,33 @@ function submitNewFriend() {
   if (ffSelected > 0) photos.unshift(...photos.splice(ffSelected, 1));
 
   const prev = ffEditingId ? myFriends.find((x) => x.id === ffEditingId) : null;
+  const intro = v('intro');
+
+  // 소개글이 바뀌었을 때만 다시 요약한다
+  let summary = prev && prev.intro === intro && prev.comment ? { text: prev.comment, source: prev.commentSource || 'local' } : null;
+  if (!summary) {
+    ffSaving = true;
+    const btn = document.getElementById('ff-submit');
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'AI가 소개글을 요약하는 중...';
+    summary = await ffSummarize(intro);
+    btn.disabled = false;
+    btn.textContent = label;
+    ffSaving = false;
+  }
+
   const friend = {
     id: prev ? prev.id : 'm_' + Date.now(),
     status: prev ? prev.status : '탐색 중',
     name: v('name'), gender: ffChoice.gender, age, height,
     school: v('school'), job: v('job'), residence: v('residence'), hobbies,
-    idealType: v('idealType'), comment: v('comment'), photos,
+    idealType: v('idealType'), photos,
+    relation: ffChoice.relation, intro,                       // 관계 · 소개글 원문 (공통 데이터에 추가 요청 필드)
+    comment: summary.text, commentSource: summary.source,     // 카드에 보이는 한마디 = 소개글 요약
     religion: ffChoice.religion, smoking: ffChoice.smoking, drinking: ffChoice.drinking,
     // 화살 쏘기 시트(arrow.js) 등 기존 화면이 읽는 필드
-    meta: `${age}세 · ${ffChoice.gender} · ${v('residence')}`, quote: v('comment'), ideal: v('idealType')
+    meta: `${age}세 · ${ffChoice.gender} · ${v('residence')}`, quote: summary.text, ideal: v('idealType')
   };
 
   const next = prev ? myFriends.map((x) => (x.id === prev.id ? friend : x)) : [friend, ...myFriends];
