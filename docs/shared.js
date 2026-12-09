@@ -127,7 +127,7 @@ function statusBadge(status) {
 function profileOf(p) {
   p = p || {};
   const meta = String(p.meta || '');                       // '29세 · 여성 · 서울 송파'
-  const crew = String(p.crew || '').match(/^(\S+)\s+(\S+)\s+크루/);   // '기획팀 제이 크루 보증'
+  const crew = String(p.crew || '').match(/^(\S+)\s+(\S+)\s+크루/);   // '카카오모빌리티 jay.pl 크루 보증'
   const residence = p.residence ?? p.region ?? (meta.split(' · ').slice(2).join(' ').trim() || '');
   const hobbies = Array.isArray(p.hobbies) ? p.hobbies : (Array.isArray(p.tags) ? p.tags : []);
   const comment = p.comment ?? p.quote ?? '';
@@ -143,4 +143,18 @@ function profileOf(p) {
     smoking: p.smoking || '비공개', drinking: p.drinking || '비공개', religion: p.religion || '비공개',
     voucher: p.voucher ?? { team: crew ? crew[1] : '', name: crew ? crew[2] : '', level: p.crewLv ?? 1 }
   };
+}
+
+// ------------------------------------------------------------
+// profilePhotoHtml(p, alt) — 지인(매물) 대표 사진. 사진이 없으면 안내용 기본 이미지를 보여 준다.
+// 카드의 대표 이미지는 주선자 캐릭터가 아니라 이 사진이다. (julie.sp)
+// ------------------------------------------------------------
+function profilePhotoHtml(p, alt) {
+  const photos = (profileOf(p).photos || []).filter(Boolean);
+  if (photos.length) {
+    return `<img src="${String(photos[0]).replace(/"/g, '&quot;')}" alt="${alt || '대표 사진'}" loading="lazy" style="image-rendering:auto;" />`;
+  }
+  return `<span class="photo-empty" role="img" aria-label="사진 준비 중">
+    <svg viewBox="0 0 48 48" width="46%" fill="currentColor" aria-hidden="true"><circle cx="24" cy="18" r="8.5"/><path d="M7 44c0-9.6 7.6-15.5 17-15.5S41 34.4 41 44z"/></svg>
+  </span>`;
 }

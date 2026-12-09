@@ -1,8 +1,9 @@
 // ============================================================
 // Qup 매칭 알고리즘 (julie.sp) — 설명 가능한 점수 방식
 //
-//  1) 거르기  : 성별이 이성인 조합만, 나이 차 10살 초과 제외, 이미 화살 쏜 조합 제외
-//  2) 점수    : 생활권 25 + 나이 20 + 취미 25 + 이상형 15 + 생활습관 15 (+ 보증 주선자 보너스 5) = 최대 100
+//  1) 거르기  : 이성 조합만, 나이 차 10살 초과 제외, 흡연/비흡연 불일치 제외, 이미 화살 쏜 조합 제외
+//  2) 점수    : 기본 95점(생활권 24 + 나이 19 + 취미 24 + 이상형 14 + 생활습관 14) + 보증 주선자 가산 5점 = 정확히 100점 만점
+//               이상형은 양방향(내 지인→후보, 후보→내 지인)의 평균
 //  3) 이유    : 점수에 크게 기여한 항목을 "같은 생활권 · 판교" 같은 문장으로 돌려준다.
 //
 // 사용:  Match.scorePair(내지인, 후보)  → { score, parts, reasons, blocked }
@@ -12,7 +13,13 @@
 //   smoking, drinking, religion, comment. 옛 목업(meta/quote 문자열)도 읽어서 보정한다.
 // ============================================================
 const Match = (() => {
-  const WEIGHTS = { region: 25, age: 20, hobby: 25, ideal: 15, lifestyle: 15, voucher: 5 };
+  // 기본 항목 합 95 + 보증 가산 5 = 100 (보증은 가산점이라 화면에서 '+5'로 따로 표시한다)
+  const WEIGHTS = { region: 24, age: 19, hobby: 24, ideal: 14, lifestyle: 14, voucher: 5 };
+  const BASE_MAX = 95;
+  // 추천 사유 노출 우선순위: 생활권·취미·이상형을 나이보다 먼저 보여 준다
+  const REASON_PRIORITY = { region: 1.3, hobby: 1.3, ideal: 1.3, lifestyle: 1, voucher: 0.9, age: 0.6 };
+  // 이미 소개가 진행 중이거나 성사된 사람은 1순위 추천에서 뺀다 (다른 후보가 부족할 때만 뒤에 채움)
+  const BUSY = ['주선자 조율 중', '성사', '소개 성사'];
 
   // ---------- 키워드 사전 ----------
   // 취미: 같은 개념이면 한 묶음으로 본다. '운동'은 상위 개념(러닝·테니스 등이 모두 포함).
@@ -144,8 +151,14 @@ const Match = (() => {
     // 1) 거르기
     if (f.gender && c.gender && f.gender === c.gender) return { score: 0, blocked: '같은 성별', parts: {}, reasons: [] };
     if (f.age && c.age && Math.abs(f.age - c.age) > 10) return { score: 0, blocked: '나이 차 10살 초과', parts: {}, reasons: [] };
+    if ((f.smoking === '비흡연' && c.smoking === '흡연') || (f.smoking === '흡연' && c.smoking === '비흡연')) {
+      return { score: 0, blocked: '흡연 여부 불일치', parts: {}, reasons: [] };
+    }
     // 2) 점수
-    const R = regionFit(f, c), A = ageFit(f, c), H = hobbyFit(f, c), I = idealFit(f, c), L = lifestyleFit(f, c);
+    const R = regionFit(f, c), A = ageFit(f, c), H = hobbyFit(f, c), L = lifestyleFit(f, c);
+    // 이상형은 양방향 평균: 내 지인의 이상형 vs 후보, 후보의 이상형 vs 내 지인
+    const I1 = idealFit(f, c), I2 = idealFit(c, f);
+    const I = { r: (I1.r + I2.r) / 2, why: (I1.r >= I2.r ? I1.why : I2.why) || I1.why || I2.why };
     const V = c.level >= 5 ? 1 : c.level >= 3 ? 0.6 : 0;
     const parts = {
       region: Math.round(R.r * WEIGHTS.region),
@@ -162,7 +175,7 @@ const Match = (() => {
       { k: 'ideal', r: I.r, why: I.why }, { k: 'lifestyle', r: L.r, why: L.why },
       { k: 'voucher', r: V, why: c.level >= 3 ? `신뢰 주선자 Lv.${c.level} 보증` : '' }
     ].filter((x) => x.r >= 0.5 && x.why)
-      .sort((x, y) => y.r * WEIGHTS[y.k] - x.r * WEIGHTS[x.k]);
+      .sort((x, y) => y.r * WEIGHTS[y.k] * REASON_PRIORITY[y.k] - x.r * WEIGHTS[x.k] * REASON_PRIORITY[x.k]);
     return { score, blocked: '', parts, reasons: cand.slice(0, 3).map((x) => x.why) };
   }
 
@@ -178,13 +191,26 @@ const Match = (() => {
       if (skipIds.has(`${f.id}|${c.id}`)) continue;
       const r = scorePair(f, c);
       if (r.blocked || r.score < (opts.minScore ?? 40)) continue;
-      out.push({ friendId: f.id, candId: c.id, score: r.score, parts: r.parts, reasons: r.reasons });
+      out.push({ friendId: f.id, candId: c.id, score: r.score, parts: r.parts, reasons: r.reasons,
+        busy: BUSY.includes(f.status) || BUSY.includes(c.status) });
     }
     out.sort((x, y) => y.score - x.score);
-    // 같은 지인/후보가 도배되지 않게: 한 지인당 최대 1개, 부족하면 채운다
-    const picked = [], usedF = new Set(), rest = [];
-    for (const p of out) (usedF.has(p.friendId) ? rest : picked).push(p), usedF.add(p.friendId);
-    return [...picked, ...rest].slice(0, top);
+    // 고르는 순서: ① 진행 중이 아닌 조합 중 지인·후보가 모두 처음 나오는 것
+    //             ② 부족하면 같은 지인/후보가 겹쳐도 진행 중이 아닌 것
+    //             ③ 그래도 부족하면 진행 중(주선자 조율 중·성사)인 조합 (역시 겹치지 않는 것 먼저)
+    const free = out.filter((p) => !p.busy), busy = out.filter((p) => p.busy);
+    const picked = [], usedF = new Set(), usedC = new Set(), taken = new Set();
+    const take = (list, strict) => {
+      for (const p of list) {
+        if (picked.length >= top) return;
+        const key = p.friendId + '|' + p.candId;
+        if (taken.has(key)) continue;
+        if (strict && (usedF.has(p.friendId) || usedC.has(p.candId))) continue;
+        picked.push(p); taken.add(key); usedF.add(p.friendId); usedC.add(p.candId);
+      }
+    };
+    take(free, true); take(free, false); take(busy, true); take(busy, false);
+    return picked;
   }
 
   // 후보 한 명의 대표 케미 % = 내 지인들 중 가장 잘 맞는 점수
@@ -200,6 +226,6 @@ const Match = (() => {
       .filter((p) => p.length === 2 && p[0] && p[1]).map(([friend, cand]) => ({ friend, cand }));
   }
 
-  return { WEIGHTS, scorePair, recommend, bestScoreFor, pairsFromChats };
+  return { WEIGHTS, BASE_MAX, BUSY, scorePair, recommend, bestScoreFor, pairsFromChats };
 })();
 if (typeof module !== 'undefined') module.exports = Match;

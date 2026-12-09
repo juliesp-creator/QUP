@@ -136,25 +136,16 @@ function cardHtml(raw, opts = {}) {
   const chemi = chemiOf(raw, folderId);
   return `
     <article class="pixel-card">
-      ${photos.length ? `
-        <div class="card-photo">
-          <img src="${escHtml(photos[0])}" alt="${escHtml(firstName(c.name))}님 대표 사진" loading="lazy" />
-          ${photos.length > 1 ? `<span class="avatar-tag" style="left:auto; right:6px; bottom:6px; transform:none;">${photos.length}장</span>` : ''}
-        </div>` : ''}
-      <div class="card-top">
-        <div class="pixel-avatar">
-          <img src="${AVATARS[level] || AVATARS[1]}" alt="Lv.${level} 주선자 캐릭터" />
-          <span class="avatar-tag">Lv.${level}</span>
+      <div class="card-photo">
+        ${profilePhotoHtml(c, `${escHtml(firstName(c.name))}님 대표 사진`)}
+        <div class="photo-badges">
+          ${chemi ? `<span class="pixel-badge dark">케미 ${chemi}%</span>` : ''}
+          ${statusBadge(candidateStatus(c))}
         </div>
-        <div class="card-meta">
-          <div class="badge-row">
-            ${chemi ? `<span class="pixel-badge dark">케미 ${chemi}%</span>` : ''}
-            ${statusBadge(candidateStatus(c))}
-          </div>
-          <h3 class="card-title">${escHtml(c.name)} · ${c.age}세</h3>
-          <div class="card-sub">${[c.job, c.residence].filter(Boolean).map(escHtml).join(' · ')}</div>
-        </div>
+        ${photos.length > 1 ? `<span class="photo-count">${photos.length}장</span>` : ''}
       </div>
+      <h3 class="card-title">${escHtml(c.name)} · ${c.age}세</h3>
+      <div class="card-sub">${[c.job, c.residence].filter(Boolean).map(escHtml).join(' · ')}</div>
       <div class="badge-row" style="margin-top:10px;">
         <span class="pixel-badge gray">[${escHtml(voucherLabel(c.voucher))}]</span>
         ${relation ? `<span class="pixel-badge">주선자의 ${escHtml(relation)}</span>` : ''}

@@ -24,7 +24,8 @@
     body.soft .mini-card { flex: 0 0 206px; padding: 16px; }
     body.soft .mini-top { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
     body.soft .av { width: 56px; height: 56px; border-radius: 18px; background: var(--accent-soft); position: relative; flex-shrink: 0; }
-    body.soft .av img { width: 100%; height: 100%; display: block; }
+    body.soft .av { overflow: hidden; }
+    body.soft .av img, body.soft .av .photo-empty { width: 100%; height: 100%; object-fit: cover; display: block; }
     body.soft .av .lv { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); background: var(--btn-dark); color: #fff; font-size: 11px; font-weight: 700; padding: 0 7px; line-height: 17px; border-radius: 999px; white-space: nowrap; }
     body.soft .mini-name { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
     body.soft .mini-sub { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px; }
@@ -52,6 +53,8 @@
     body.soft .brk-row > span:first-child { width: 58px; color: var(--muted); font-weight: 600; }
     body.soft .brk-bar { flex: 1; height: 8px; border-radius: 999px; background: #E9EBEF; overflow: hidden; }
     body.soft .brk-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+    body.soft .brk-bonus { margin-top: 4px; padding-top: 8px; border-top: 1px dashed #DADDE2; }
+    body.soft .brk-note { font-size: 13px; color: var(--muted); margin-top: 8px; }
     body.soft .brk-row b { width: 46px; text-align: right; font-weight: 700; color: var(--text); }
 
     /* 받은 화살 시트 */
@@ -81,12 +84,17 @@
       const sent = (typeof arrows !== 'undefined' ? arrows : []).map(a => ({ friendId: a.fromId, candId: a.toId }));
       return Match.recommend(myFriends, INITIAL_CANDIDATES, { top: 2, excludePairs: Match.pairsFromChats(chats), excludeIds: sent });
     }
-    const PART_LABEL = { region: '생활권', age: '나이', hobby: '취미', ideal: '이상형', lifestyle: '생활습관', voucher: '보증' };
+    const PART_LABEL = { region: '생활권', age: '나이', hobby: '취미', ideal: '이상형', lifestyle: '생활습관' };
+    // 기본 5항목 95점 + 보증 가산 5점 = 100점 만점. 보증은 가산점이라 따로 "+"로 보여 준다.
     function breakdownHtml(p) {
-      return Object.keys(PART_LABEL).map(k => {
+      const rows = Object.keys(PART_LABEL).map(k => {
         const max = Match.WEIGHTS[k], v = p.parts[k] || 0;
         return `<div class="brk-row"><span>${PART_LABEL[k]}</span><span class="brk-bar"><i style="width:${Math.round(v / max * 100)}%"></i></span><b>${v}/${max}</b></div>`;
       }).join('');
+      const bonus = p.parts.voucher || 0;
+      return rows + `
+        <div class="brk-row brk-bonus"><span>보증 가산</span><span class="brk-bar"><i style="width:${Math.round(bonus / Match.WEIGHTS.voucher * 100)}%"></i></span><b>+${bonus}/${Match.WEIGHTS.voucher}</b></div>
+        <div class="brk-note">기본 ${Match.BASE_MAX}점 + 보증 가산 ${Match.WEIGHTS.voucher}점 = 100점 만점</div>`;
     }
     function toggleBreak(id) { document.getElementById(id).classList.toggle('open'); }
 
@@ -140,7 +148,7 @@
             return `
             <div class="mini-card" onclick="location.href='feed.html'">
               <div class="mini-top">
-                <div class="av"><img src="${AVATARS[p.voucher.level] || AVATARS[1]}" alt="Lv.${p.voucher.level}" /><span class="lv">Lv.${p.voucher.level}</span></div>
+                <div class="av">${profilePhotoHtml(p, plain(p.name))}</div>
                 <div style="min-width:0;">
                   <div class="mini-name">${plain(p.name)} · ${p.age}</div>
                   <div class="mini-sub">${p.job}</div>

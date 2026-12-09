@@ -84,10 +84,16 @@ function openAuthSheet(onDone) {
             <button type="button" class="chip" id="qa-tab-signup" onclick="qaSetMode('signup')">처음이에요 (가입)</button>
           </div>
           <div id="qa-signup-only">
-            <span class="field-label">이름</span>
-            <input type="text" class="input" id="qa-name" maxlength="20" placeholder="예: 임은영" autocomplete="name" />
-            <span class="field-label">팀</span>
-            <input type="text" class="input" id="qa-team" maxlength="30" placeholder="예: POI서비스팀 (보증 배지에 보여요)" />
+            <span class="field-label">LDAP 아이디</span>
+            <input type="text" class="input" id="qa-name" maxlength="30" placeholder="예: julie.sp" autocomplete="username" autocapitalize="none" spellcheck="false" />
+            <span class="field-label">공동체</span>
+            <select class="input" id="qa-community" onchange="qaCommunityChange()">
+              <option value="">공동체를 선택하세요</option>
+              ${(typeof COMMUNITIES !== 'undefined' ? COMMUNITIES : ['카카오', '카카오모빌리티']).map((c) => `<option value="${c}">${c}</option>`).join('')}
+              <option value="__other">기타 (직접 입력)</option>
+            </select>
+            <input type="text" class="input" id="qa-community-other" maxlength="30" placeholder="공동체 이름을 입력하세요" style="display:none; margin-top:8px;" />
+            <div class="card-sub" style="margin-top:6px;">보증 배지에 "공동체 + LDAP 아이디"로 보여요.</div>
           </div>
           <span class="field-label">회사 이메일</span>
           <input type="email" class="input" id="qa-email" maxlength="100" placeholder="name@kakaomobility.com" autocomplete="username" />
@@ -109,6 +115,17 @@ function openAuthSheet(onDone) {
   document.getElementById('auth-sheet').classList.add('open');
 }
 
+function qaCommunityChange() {
+  const other = document.getElementById('qa-community').value === '__other';
+  const box = document.getElementById('qa-community-other');
+  box.style.display = other ? '' : 'none';
+  if (other) box.focus();
+}
+function qaCommunity() {
+  const sel = document.getElementById('qa-community').value;
+  return sel === '__other' ? document.getElementById('qa-community-other').value.trim() : sel;
+}
+
 function qaSetMode(mode) {
   qaMode = mode;
   const signup = mode === 'signup';
@@ -128,16 +145,20 @@ async function qaSubmit() {
   const err = document.getElementById('qa-error');
   if (btn.disabled) return;
   err.textContent = '';
+  if (qaMode === 'signup') {
+    if (!/^[a-z0-9._-]{2,30}$/i.test(v('qa-name'))) { err.textContent = 'LDAP 아이디를 영문으로 입력해 주세요. 예: julie.sp'; return; }
+    if (!qaCommunity()) { err.textContent = '공동체를 선택해 주세요.'; return; }
+  }
   btn.disabled = true;
   const label = btn.textContent;
   btn.textContent = '잠시만요...';
   try {
     const user = qaMode === 'signup'
-      ? await QupApi.signup({ name: v('qa-name'), team: v('qa-team'), email: v('qa-email'), password: document.getElementById('qa-password').value, inviteCode: v('qa-invite') })
+      ? await QupApi.signup({ name: v('qa-name'), team: qaCommunity(), company: qaCommunity(), email: v('qa-email'), password: document.getElementById('qa-password').value, inviteCode: v('qa-invite') })
       : await QupApi.login(v('qa-email'), document.getElementById('qa-password').value);
     document.getElementById('qa-password').value = '';
     closeSheet('auth-sheet');
-    showToast(`${user.name} 크루, 반가워요`);
+    showToast(`${user.name}님, 반가워요`);
     if (qaOnDone) qaOnDone(user);
   } catch (e) {
     err.textContent = e.message;

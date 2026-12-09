@@ -85,7 +85,7 @@
       return `
         <div class="pixel-card" style="display:flex; align-items:center; gap:10px;">
           <div style="flex:1; min-width:0;">
-            <div class="badge-row"><span class="pixel-badge dark">${e(u.team)} ${e(u.name)} 크루</span><span class="pixel-badge gray">${e(u.company)}</span>${QUP_API_IS_LOCAL ? '<span class="pixel-badge gray">로컬 서버</span>' : ''}</div>
+            <div class="badge-row"><span class="pixel-badge dark">${e(u.team)} ${e(u.name)} 크루</span>${u.company && u.company !== u.team ? `<span class="pixel-badge gray">${e(u.company)}</span>` : ''}${QUP_API_IS_LOCAL ? '<span class="pixel-badge gray">로컬 서버</span>' : ''}</div>
             <div class="card-sub">${state}</div>
           </div>
           ${syncState === 'error' ? '<button class="btn btn-sm" onclick="syncFromServer()">다시 시도</button>' : ''}
