@@ -51,6 +51,13 @@
     .confirm-box { margin-top: 12px; border: 1.5px solid var(--line); padding: 10px; font-size: 13px; }
     .lvup { text-align: center; }
     .lvup .pixel-avatar { width: 96px; height: 96px; margin: 6px auto 14px; }
+    .pf-photos { display: flex; gap: 8px; overflow-x: auto; margin: 4px 0 12px; scrollbar-width: none; }
+    .pf-photos .card-photo { flex: none; margin: 0; }
+    .pf-name { font-size: 17px; font-weight: 700; }
+    .pf-rows { margin: 10px 0; font-size: 13.5px; }
+    .pf-rows div { display: flex; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--soft-line); }
+    .pf-rows dt, .pf-rows .k { flex: none; width: 64px; color: var(--muted); }
+    .pf-link { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .link-btn { border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; padding: 10px 0; }
   </style>
 </head>
@@ -361,6 +368,12 @@ const Cupid = (() => {
           </div>
         </div>
       </div>
+      <div class="sheet-backdrop" id="profile-sheet" onclick="if(event.target===this) closeSheet('profile-sheet')">
+        <div class="sheet">
+          <div class="sheet-title"><span id="profile-title">프로필</span><button class="close-btn" onclick="closeSheet('profile-sheet')">X</button></div>
+          <div id="profile-body"></div>
+        </div>
+      </div>
       <div class="sheet-backdrop" id="lvup-sheet">
         <div class="sheet lvup">
           <div class="sheet-title"><span>LEVEL UP</span><button class="close-btn" onclick="closeSheet('lvup-sheet')">X</button></div>
@@ -470,8 +483,9 @@ const Cupid = (() => {
         <div class="pixel-card">
           <div style="display:flex; justify-content:space-between; gap:8px; font-size:13px;">
             <span>내 지인 <strong>${mn}</strong> ${E(Cupid.genderOfFriend(m))}</span><span>↔</span>
-            <span><strong>${pn}</strong> ${E(p?.gender || '')} · ${E(p?.age ?? '')}세</span>
+            <span><button class="pf-link" onclick="openProfile()"><strong>${pn}</strong></button> ${E(p?.gender || '')} · ${E(p?.age ?? '')}세</span>
           </div>
+          ${p ? `<button class="btn btn-sm" style="width:100%; margin-top:8px;" onclick="openProfile()">${pn}님 프로필 보기</button>` : ''}
           <div class="steps ${f.st === 'end' ? 'ended' : ''}">${Cupid.STEPS.map((l, k) => `<span class="${k < d ? 'on' : k === d ? 'cur' : ''}">${l}</span>`).join('')}</div>
           ${rows}
         </div>`;
@@ -515,6 +529,31 @@ const Cupid = (() => {
       const el = document.getElementById('room-input'), v = el.value.trim();
       if (!v) return;
       if (Cupid.send(current(), v, onChange) === 'blocked') showToast('연락처는 보낼 수 없어요');
+    }
+
+    // 상대 지인 프로필: 탐색으로 다시 가지 않고 채팅방에서 바로 본다
+    function openProfile() {
+      const ch = current(), p = Cupid.partnerOf(ch);
+      if (!p) { showToast('상대 지인 프로필을 찾지 못했어요'); return; }
+      const shown = v => v != null && v !== '' && v !== '비공개' && v !== '—';
+      const row = (k, v) => shown(v) ? `<div><span class="k">${k}</span><span>${E(v)}</span></div>` : '';
+      const photos = (p.photos || []).length
+        ? p.photos.map(src => `<div class="card-photo" style="background-image:url('${E(src)}')"></div>`).join('')
+        : `<div class="card-photo">${E(F(p.name).slice(0, 1))}</div>`;
+      const voucher = p.crew || (p.voucher?.team ? `${p.voucher.team} ${p.voucher.name} 크루 보증` : '');
+      document.getElementById('profile-title').textContent = `${F(p.name)}님 프로필`;
+      document.getElementById('profile-body').innerHTML = `
+        <div class="pf-photos">${photos}</div>
+        <div class="pf-name">${E(F(p.name))} <span style="font-weight:400; font-size:14px; color:var(--muted);">${E([p.gender, p.age && p.age + '세', p.height && p.height + 'cm'].filter(Boolean).join(' · '))}</span></div>
+        ${voucher ? `<div style="margin-top:6px;"><span class="pixel-badge dark">${E(voucher)}</span></div>` : ''}
+        ${shown(p.comment) ? `<div class="quote-box" style="margin:12px 0;">${E(p.comment)}</div>` : ''}
+        <div class="pf-rows">
+          ${row('직업', p.job)}${row('학교', p.school)}${row('사는 곳', p.residence)}
+          ${row('흡연', p.smoking)}${row('음주', p.drinking)}${row('종교', p.religion)}${row('이상형', p.idealType)}
+        </div>
+        ${(p.hobbies || []).length ? `<div class="tags-row">${p.hobbies.map(t => `<span class="tag">${E(t)}</span>`).join('')}</div>` : ''}
+        <button class="btn btn-dark" style="width:100%;" onclick="closeSheet('profile-sheet')">닫기</button>`;
+      document.getElementById('profile-sheet').classList.add('open');
     }
 
     function openCardSheet() {
