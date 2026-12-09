@@ -11,6 +11,8 @@
 //   openAuthSheet(onDone)                    로그인 · 가입 시트
 //   await QupApi.profile(id)                 지인 상세 (소개글 원문 intro 포함. 목록에는 intro 가 없다)
 //   openProfileDetail(profileOrId)           지인 상세 카드 시트 (입력한 정보 + 소개글 전체)
+//   qupSummaryHtml(profile)                  카드의 한 줄 요약 HTML. AI 가 만든 요약이면 앞에 [AI 요약] 라벨
+//   qupTagsOf(profile)                       카드의 해시태그 (등록할 때 AI 가 뽑은 최대 3개, 없으면 취미 3개)
 //                                            카드의 [상세보기]에서 부르면 된다. 서버 지인이면 소개글 원문을 불러와 채운다.
 //
 // 탐색 · 찜 · 화살 · 당사자 수락 (서버 스펙: millie.on 요청)
@@ -324,11 +326,12 @@ function qpdRender(p, loading, error) {
       ${voucher ? `<span class="pixel-badge gray">${e(voucher)}</span>` : ''}
     </div>
     <h2 class="card-title qpd-name">${e(p.name)}</h2>
+    ${qupTagsOf(p).length ? `<div class="tags-row" style="margin:6px 0 4px;">${qupTagsOf(p).map((t) => `<span class="tag">#${e(t)}</span>`).join('')}</div>` : ''}
     <div class="card-sub">${e([p.age ? `${p.age}세` : '', p.gender, p.region].filter(Boolean).join(' · '))}</div>
 
     <div class="qpd-sec">
       <h4>주선자의 소개글</h4>
-      ${p.comment && p.intro ? `<div class="qpd-sum">${p.commentSource === 'ai' ? 'AI 한 줄 요약 · ' : '한 줄 소개 · '}${e(p.comment)}</div>` : ''}
+      ${p.comment && p.intro ? `<div class="qpd-sum">${qupSummaryHtml(p)}</div>` : ''}
       ${intro}
     </div>
 
@@ -338,6 +341,29 @@ function qpdRender(p, loading, error) {
     </div>
 
     ${p.idealType || p.ideal ? `<div class="qpd-sec"><h4>이상형</h4><div class="card-sub" style="font-size:14px;">${e(p.idealType || p.ideal)}</div></div>` : ''}
-    ${(p.hobbies || p.tags || []).length ? `<div class="qpd-sec"><h4>취미</h4><div class="tags-row">${(p.hobbies || p.tags).map((h) => `<span class="tag">#${e(h)}</span>`).join('')}</div></div>` : ''}
+    ${(p.hobbies || []).length ? `<div class="qpd-sec"><h4>취미</h4><div class="card-sub" style="font-size:14px;">${p.hobbies.map(e).join(' · ')}</div></div>` : ''}
     <button class="btn" style="width:100%; margin-top:20px;" onclick="closeSheet('qpd-sheet')">닫기</button>`;
+}
+
+// ------------------------------------------------------------
+// 카드 공통: AI 요약 라벨 · 해시태그
+//   등록할 때 AI 가 소개글을 한 줄로 요약하고(comment, commentSource='ai'),
+//   입력한 정보로 해시태그를 최대 3개 뽑는다(hashtags = tags). 서버는 tags 에 해시태그를 넣어 내려 준다.
+// ------------------------------------------------------------
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .qup-ai-label { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; padding: 1px 7px; border-radius: 999px;
+    background: var(--btn-dark, #3b2a1d); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; vertical-align: 2px; letter-spacing: .02em; white-space: nowrap; }
+  .qup-ai-label::before { content: '✦'; font-size: 9px; }
+</style>`);
+
+function qupSummaryHtml(p) {
+  const text = (p && (p.comment || p.quote)) || '';
+  const esc = String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return (p && p.commentSource === 'ai' ? '<span class="qup-ai-label">AI 요약</span>' : '') + esc;
+}
+
+function qupTagsOf(p) {
+  if (!p) return [];
+  const list = (p.hashtags && p.hashtags.length ? p.hashtags : p.tags && p.tags.length ? p.tags : p.hobbies) || [];
+  return list.slice(0, 3);
 }

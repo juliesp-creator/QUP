@@ -12,7 +12,6 @@
   <link rel="stylesheet" href="soft.css" />
   <style>
     /* 내 지인 카드의 대표 사진 (실제 사진이라 픽셀 렌더링을 쓰지 않는다) */
-    .ai-sum { display: inline-block; margin-right: 6px; padding: 0 4px; font-family: var(--font-pixel); font-size: 10px; line-height: 15px; border: 1px solid var(--line); vertical-align: 1px; }
     .my-lv-avatar { width: 64px; height: 64px; }
     .lv-more { background: none; border: 0; padding: 0 2px; margin-left: 2px; font: inherit; font-size: 12.5px; cursor: pointer; }
     .pixel-avatar.my-photo { width: 76px; height: 95px; background: var(--sub) center / cover no-repeat; font-family: var(--font-pixel); font-size: 22px; color: var(--muted); }
@@ -154,11 +153,6 @@
       const photo = m.photos && m.photos[0];
       const line1 = m.age ? [`${m.age}세`, m.gender, m.height ? `${m.height}cm` : '', m.residence].filter(Boolean).join(' · ') : m.meta;
       const line2 = [m.job, m.affiliation, m.school].filter(Boolean).join(' · ');
-      const extra = [
-        m.drinking && m.drinking !== '비공개' ? `음주 ${m.drinking}` : '',
-        m.smoking && m.smoking !== '비공개' ? m.smoking : '',
-        m.religion && m.religion !== '비공개' ? m.religion : ''
-      ].filter(Boolean);
       return `
         <div class="pixel-card">
           <div class="card-top">
@@ -173,10 +167,10 @@
               ${line2 ? `<div class="card-sub">${e(line2)}</div>` : ''}
             </div>
           </div>
-          <div class="quote-box" style="margin-bottom:${m.idealType || m.ideal ? '6px' : '0'};">${m.commentSource === 'ai' ? '<span class="ai-sum">AI 요약</span>' : ''}${e(m.comment || m.quote)}</div>
+          <div class="quote-box" style="margin-bottom:${m.idealType || m.ideal ? '6px' : '0'};">${qupSummaryHtml(m)}</div>
           ${m.idealType || m.ideal ? `<div class="card-sub">이상형 · ${e(m.idealType || m.ideal)}</div>` : ''}
-          ${(m.hobbies && m.hobbies.length) || extra.length
-            ? `<div class="tags-row" style="margin:8px 0 0;">${(m.hobbies || []).map(h => `<span class="tag">#${e(h)}</span>`).join('')}${extra.map(x => `<span class="tag">${e(x)}</span>`).join('')}</div>` : ''}
+          ${qupTagsOf(m).length
+            ? `<div class="tags-row" style="margin:8px 0 0;">${qupTagsOf(m).map(h => `<span class="tag">#${e(h)}</span>`).join('')}</div>` : ''}
           <div class="card-actions friend-actions" style="margin-top:12px;">
             ${m.status === '주선자 조율 중' || m.status === '화살 도착'
               ? `<button class="btn btn-sm" onclick="location.href='chat.html'">주선자 채팅 가기</button>` : ''}
