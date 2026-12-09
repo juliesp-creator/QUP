@@ -1,7 +1,7 @@
 // ============================================================
 // 탐색/찜 카드 렌더 + 지인별 찜 — 담당: millie.on
 // feed.html, likes.html 에서 cardHtml(c[, { folderId }])로 사용한다. (arrow.js와 같이 불러야 함)
-// 카드 구성: 사진(아바타) + [크루 보증] 뱃지 + 관계명 / 나이·직업군·지역 / 주선자 한줄평 / 매력 태그 / 찜 / 상태 뱃지
+// 카드 구성: 지인 사진(기본 공개, photos[0]이 대표) + 주선자 아바타 + [크루 보증] 뱃지 + 관계명 / 나이·직업군·지역 / 주선자 한줄평 / 매력 태그 / 찜 / 상태 뱃지
 //
 // 찜은 내 지인별 폴더로 관리한다: { [내 지인 id]: [상대 id, ...] }
 // shared.js의 likes(전체 찜)는 폴더 합집합으로 맞춰 둬서 탭 바 배지가 그대로 동작한다.
@@ -21,6 +21,14 @@ if (!likeFolders) {
   likeFolders = {};
   if (myFriends[0]) likeFolders[myFriends[0].id] = INITIAL_CANDIDATES.filter((c) => likes.includes(c.id)).map((c) => c.id);
   saveState('qup_millie_like_folders', likeFolders);
+}
+
+// 삭제된 지인의 찜 폴더는 정리한다
+if (Object.keys(likeFolders).some((id) => !myFriends.some((m) => m.id === id))) {
+  likeFolders = Object.fromEntries(Object.entries(likeFolders).filter(([id]) => myFriends.some((m) => m.id === id)));
+  likes = [...new Set(Object.values(likeFolders).flat())];
+  saveState('qup_millie_like_folders', likeFolders);
+  saveState('qup_bw_likes', likes);
 }
 
 function folderOf(friendId) { return likeFolders[friendId] || []; }
@@ -94,38 +102,66 @@ function ensureCardSheets() {
 }
 
 // ---------- 카드 ----------
+// 지인 사진은 기본 공개. 실제 사진이라 픽셀 렌더링(shared.css의 img 규칙)을 쓰지 않는다.
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .card-photo { position: relative; margin: 0 0 12px; border: 2px solid var(--line); border-radius: var(--radius, 8px); background: var(--sub); aspect-ratio: 4 / 3; overflow: hidden; }
+  .card-photo img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: auto; }
+</style>`);
+// 케미 %: julie.sp의 매칭 점수(match.js). 폴더 안에서는 그 지인과의 점수, 밖에서는 내 지인 중 가장 잘 맞는 점수.
+// 같은 성별·나이 차 10살 초과처럼 걸러지는 조합이면 표시하지 않는다.
+function chemiOf(c, folderId) {
+  if (typeof Match === 'undefined') return null;
+  if (folderId) {
+    const m = myFriends.find((x) => x.id === folderId);
+    const r = m ? Match.scorePair(m, c) : null;
+    return r && !r.blocked ? r.score : null;
+  }
+  return Match.bestScoreFor(c, myFriends) || null;
+}
+const voucherLabel = (v) => `${[v.team, v.name].filter(Boolean).join(' ')} 크루 보증`;
+
 // opts.folderId: 찜 폴더 안에서 볼 때 (찜 해제 버튼, 그 지인으로 화살 쏘기)
-function cardHtml(c, opts = {}) {
+// 필드는 profileOf()로 감싸서 PROMPT.md 5번 기준 이름(residence, comment, photos, voucher)으로 읽는다.
+// 매력 태그는 기준 필드가 아직 없어 tags를 쓴다(키워드 필터 = 매력 태그).
+function cardHtml(raw, opts = {}) {
+  const c = profileOf(raw);
   const folderId = typeof opts === 'object' ? opts.folderId : null; // [].map(cardHtml)로 불려도 안전하게
   const liked = folderId ? folderOf(folderId).includes(c.id) : likedFor(c.id).length > 0;
   const shootBlocked = folderId
     ? isBlocked(folderId, c.id)
     : myFriends.length > 0 && myFriends.every((m) => isBlocked(m.id, c.id));
   const relation = relationOf(c);
+  const photos = c.photos.filter(Boolean);
+  const level = c.voucher.level || 1;
+  const chemi = chemiOf(raw, folderId);
   return `
     <article class="pixel-card">
+      ${photos.length ? `
+        <div class="card-photo">
+          <img src="${escHtml(photos[0])}" alt="${escHtml(firstName(c.name))}님 대표 사진" loading="lazy" />
+          ${photos.length > 1 ? `<span class="avatar-tag" style="left:auto; right:6px; bottom:6px; transform:none;">${photos.length}장</span>` : ''}
+        </div>` : ''}
       <div class="card-top">
         <div class="pixel-avatar">
-          <img src="${AVATARS[c.crewLv] || AVATARS[1]}" alt="Lv.${c.crewLv} 주선자 캐릭터" />
-          <span class="avatar-tag">Lv.${c.crewLv}</span>
+          <img src="${AVATARS[level] || AVATARS[1]}" alt="Lv.${level} 주선자 캐릭터" />
+          <span class="avatar-tag">Lv.${level}</span>
         </div>
         <div class="card-meta">
           <div class="badge-row">
-            ${c.chemi ? `<span class="pixel-badge dark">케미 ${c.chemi}%</span>` : ''}
+            ${chemi ? `<span class="pixel-badge dark">케미 ${chemi}%</span>` : ''}
             ${statusBadge(candidateStatus(c))}
           </div>
           <h3 class="card-title">${escHtml(c.name)} · ${c.age}세</h3>
-          <div class="card-sub">${escHtml(c.job)} · ${escHtml(c.region)}</div>
+          <div class="card-sub">${[c.job, c.residence].filter(Boolean).map(escHtml).join(' · ')}</div>
         </div>
       </div>
       <div class="badge-row" style="margin-top:10px;">
-        <span class="pixel-badge gray">[${escHtml(c.crew)}]</span>
+        <span class="pixel-badge gray">[${escHtml(voucherLabel(c.voucher))}]</span>
         ${relation ? `<span class="pixel-badge">주선자의 ${escHtml(relation)}</span>` : ''}
       </div>
-      <div class="quote-box">${escHtml(c.quote)}</div>
+      <div class="quote-box">${escHtml(c.comment)}</div>
       <div class="tags-row">
         ${c.tags.map((t) => `<span class="tag">#${escHtml(t)}</span>`).join('')}
-        <span class="tag">사진은 매칭 후 공개</span>
       </div>
       <div class="card-actions">
         ${folderId
