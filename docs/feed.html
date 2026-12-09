@@ -27,8 +27,9 @@
     // 카드는 card.js의 cardHtml(c), 화살 쏘기 시트는 arrow.js
 
     // 나이대: 20~26 / 27~29 / 30~36 / 37~39. 그 밖의 나이는 '40대'처럼 십 단위로 묶는다.
-    const AGE_GROUPS = ['20대 초-중', '20대 후반', '30대 초-중', '30대 후반'];
+    const AGE_GROUPS = ['20대 초-중', '20대 후반', '30대 초-중', '30대 후반', '40대 이상'];
     function ageGroup(age) {
+      if (age >= 40) return '40대 이상';
       const decade = Math.floor(age / 10) * 10;
       if (decade !== 20 && decade !== 30) return `${decade}대`;
       return `${decade}대 ${age % 10 >= 7 ? '후반' : '초-중'}`;
