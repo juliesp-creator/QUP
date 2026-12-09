@@ -60,6 +60,14 @@
     body.soft .brk-note { font-size: 13px; color: var(--muted); margin-top: 8px; }
     body.soft .brk-row b { width: 46px; text-align: right; font-weight: 700; color: var(--text); }
 
+    /* 서버 연결 안내 */
+    body.soft .srv-note { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 14px 16px; border-radius: 18px; background: #F7F8FA; font-size: 14.5px; line-height: 1.45; }
+    body.soft .srv-note > span { flex: 1; color: #4B515B; }
+    body.soft .srv-note.err { background: #FFF1F0; }
+    body.soft .srv-note .btn { flex: 0 0 auto; width: auto; padding: 9px 14px; font-size: 14px; border-radius: 12px; }
+    body.soft .home-hello .srv-live { display: inline-block; margin: 0 0 0 8px; font-size: 12.5px; color: #1F7A45; vertical-align: middle; }
+    body.soft .srv-live { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 999px; background: #E6F6EC; color: #1F7A45; font-size: 12.5px; font-weight: 700; vertical-align: middle; }
+
     /* 받은 화살 시트 */
     body.soft .notice-item { padding: 18px; margin-bottom: 12px; }
     body.soft .notice-item .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
@@ -76,6 +84,7 @@
   <!-- 담당: julie.sp · 홈 화면. 이 파일만 수정하세요. -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
+  <script src="qup-api.js"></script>
   <script src="match.js"></script>
   <script src="arrow.js"></script>
   <script>
@@ -87,7 +96,7 @@
     // --- 추천 조합: match.js 점수 알고리즘. 이미 화살을 쏜 조합은 뺀다 ---
     function getRecommendedPairs() {
       const sent = (typeof arrows !== 'undefined' ? arrows : []).map(a => ({ friendId: a.fromId, candId: a.toId }));
-      return Match.recommend(myFriends, INITIAL_CANDIDATES, { top: 2, excludePairs: Match.pairsFromChats(chats), excludeIds: sent });
+      return Match.recommend(myFriends, candidates(), { top: 2, excludePairs: Match.pairsFromChats(chats), excludeIds: sent });
     }
     const PART_LABEL = { region: '생활권', age: '나이', hobby: '취미', ideal: '이상형', lifestyle: '생활습관' };
     // 기본 5항목 95점 + 보증 가산 5점 = 100점 만점. 보증은 가산점이라 따로 "+"로 보여 준다.
@@ -102,6 +111,34 @@
         <div class="brk-note">기본 ${Match.BASE_MAX}점 + 보증 가산 ${Match.WEIGHTS.voucher}점 = 100점 만점</div>`;
     }
     function toggleBreak(id) { document.getElementById(id).classList.toggle('open'); }
+
+    // --- 서버 데이터 연동 ---
+    // 크루 로그인 상태: 서버에 등록된 다른 크루의 지인(후보)과 내 지인을 받아 와서 추천·목록을 만든다.
+    // 로그인 전이나 서버에 닿지 못하면 data.js 목업으로 보여 준다.
+    let homeSync = '';   // '' | 'loading' | 'error'
+    async function syncServer() {
+      if (!crewLoggedIn()) { renderPage(); return; }
+      homeSync = 'loading'; renderPage();
+      try {
+        const mine = await QupApi.myProfiles();
+        myFriends = mine; saveState('qup_bw_my_friends', myFriends);
+        await refreshCandidates();
+        homeSync = '';
+      } catch (e) {
+        homeSync = 'error';
+      }
+      renderPage();
+    }
+    function serverNoteHtml() {
+      if (!crewLoggedIn()) {
+        return `<div class="srv-note"><span>지금은 샘플 데이터예요. 로그인하면 크루들이 등록한 지인으로 추천받아요.</span><button class="btn btn-dark" onclick="openAuthSheet(syncServer)">로그인</button></div>`;
+      }
+      if (homeSync === 'loading') return `<div class="srv-note"><span>서버에서 지인을 불러오는 중이에요…</span></div>`;
+      if (homeSync === 'error') {
+        return `<div class="srv-note err"><span>서버에 연결하지 못했어요. 사내망에서는 막혀 있어서 휴대폰 데이터로 시도해 주세요.${serverCandidates() ? ' 마지막으로 받은 목록을 보여 드려요.' : ''}</span><button class="btn" onclick="syncServer()">다시 시도</button></div>`;
+      }
+      return '';
+    }
 
     // --- 받은 화살 (알림 아이콘): shared.js의 onBellClick을 홈에서 덮어쓴다 ---
     function onBellClick() { openNotices(); }
@@ -135,21 +172,26 @@
 
     function renderPage() {
       const pairs = getRecommendedPairs();
+      const cands = candidates();
+      const live = crewLoggedIn() && homeSync === '' && !!serverCandidates();
+      const sent = crewLoggedIn() ? arrows.length : sentCount;
       document.getElementById('app-main').innerHTML = `
-        <div class="home-hello">오늘도 좋은 인연,<br/>이어볼까요?</div>
+        <div class="home-hello">오늘도 좋은 인연,<br/>이어볼까요?${live ? '<span class="srv-live">서버 연동 중</span>' : ''}</div>
 
         <div class="summary">
-          <div class="sum-item" onclick="location.href='likes.html'"><b>${sentCount}</b><span>쏜 화살</span></div>
+          <div class="sum-item" onclick="location.href='likes.html'"><b>${sent}</b><span>쏜 화살</span></div>
           <div class="sum-item" onclick="onBellClick()"><b>${ARROWS_RECEIVED}</b><span>받은 화살</span></div>
           <div class="sum-item" onclick="location.href='my.html'"><b>${MATCHED_COUNT}</b><span>성사</span></div>
         </div>
+
+        ${serverNoteHtml()}
 
         <div class="section-head">
           <h2 class="section-title">새로 올라온 프로필</h2>
           <span class="section-sub" onclick="location.href='feed.html'">전체 &gt;</span>
         </div>
         <div class="h-scroll">
-          ${INITIAL_CANDIDATES.map((c, i) => {
+          ${cands.length ? cands.slice(0, 6).map((c, i) => {
             const p = profileOf(c);
             return `
             <div class="mini-card" onclick="location.href='feed.html'">
@@ -157,16 +199,16 @@
                 <div class="av">${profilePhotoHtml(p, plain(p.name))}</div>
                 <div style="min-width:0;">
                   <div class="mini-name">${plain(p.name)} · ${p.age}</div>
-                  <div class="mini-sub">${p.job}</div>
+                  <div class="mini-sub">${p.job || p.residence || ''}</div>
                 </div>
               </div>
               ${voucherHtml(p.voucher)}
               <div class="mini-foot">
-                <span class="tag">#${p.hobbies[0] || ''}</span>
+                ${p.hobbies[0] ? `<span class="tag">#${p.hobbies[0]}</span>` : '<span></span>'}
                 ${i < 2 ? '<span class="pixel-badge dark">NEW</span>' : ''}
               </div>
             </div>`;
-          }).join('')}
+          }).join('') : '<div class="empty-state" style="padding:24px 16px; color:var(--muted); flex:1;">아직 올라온 프로필이 없어요</div>'}
         </div>
 
         <div class="section-head">
@@ -175,7 +217,7 @@
         </div>
         ${pairs.length ? pairs.map(pr => {
           const f = profileOf(myFriends.find(x => x.id === pr.friendId));
-          const c = profileOf(INITIAL_CANDIDATES.find(x => x.id === pr.candId));
+          const c = profileOf(cands.find(x => x.id === pr.candId));
           const bid = `brk-${pr.friendId}-${pr.candId}`;
           return `
             <div class="pair-card">
@@ -184,18 +226,19 @@
                 <span class="link-btn" onclick="toggleBreak('${bid}')">근거 ▾</span>
               </div>
               <div class="pair-row">
-                <div class="pair-person"><div class="nm">${plain(f.name)}</div><div class="ds">${f.age}세 · ${f.region}</div></div>
+                <div class="pair-person"><div class="nm">${plain(f.name)}</div><div class="ds">${f.age}세 · ${f.residence}</div></div>
                 <div class="pair-mid">↔</div>
-                <div class="pair-person"><div class="nm">${plain(c.name)}</div><div class="ds">${c.age}세 · ${c.region}</div></div>
+                <div class="pair-person"><div class="nm">${plain(c.name)}</div><div class="ds">${c.age}세 · ${c.residence}</div></div>
               </div>
               <div class="pair-reasons">${pr.reasons.slice(0, 2).map(r => `<span class="reason">${r}</span>`).join('')}</div>
               <div class="pair-break" id="${bid}">${breakdownHtml(pr)}</div>
               <button class="btn btn-dark btn-block" onclick="shootPair('${pr.friendId}','${pr.candId}')">화살 쏘기</button>
             </div>`;
-        }).join('') : '<div class="empty-state" style="padding:28px 16px; color:var(--muted);">추천할 조합을 찾는 중이에요<br/>내 지인을 더 등록해 보세요</div>'}`;
+        }).join('') : `<div class="empty-state" style="padding:28px 16px; color:var(--muted);">${!myFriends.length ? '내 지인을 먼저 등록해 주세요<br/><span class="link-btn" onclick="location.href=\'my.html\'">내 지인 등록하러 가기 &gt;</span>' : homeSync === 'loading' ? '추천을 찾는 중이에요…' : '지금 추천할 조합이 없어요<br/>새 프로필이 올라오면 알려 드릴게요'}</div>`}`;
     }
 
     renderPage();
+    syncServer();
   </script>
 </body>
 </html>
