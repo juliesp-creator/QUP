@@ -155,7 +155,7 @@ const Cupid = (() => {
     return {
       id: 'sv_' + id, arrowId: id, server: true,
       partnerCrew: crewLabel(otherRaw), pairLabel: `${first(friend.name)} ↔ ${first(partner.name)}`,
-      friend, partner, invite: inviteLinkFor(id, meId, notes),
+      friend, partner, invite: inviteLinkFor(id, meId, notes), pullError: lc.pullError || '',
       messages: [memo, ...[...lc.messages, ...(lc.sv || [])].sort((x, y) => (x.ts || 0) - (y.ts || 0))],
       flow: flowFromArrow(a, dir, lc)
     };
@@ -164,17 +164,21 @@ const Cupid = (() => {
   const chatApi = () => serverOn() && typeof QupApi.messages === 'function';
   const fromServerMsg = m => ({ sid: String(m.id), from: m.mine ? 'mine' : 'other', text: m.text, ts: new Date(m.createdAt).getTime(), at: m.createdAt });
   // 한 화살의 새 메시지를 받아 lc.sv에 더한다. 새 메시지가 있었으면 true.
+  // 방 하나의 메시지는 많지 않아서 매번 전체를 받아 서버 내용으로 맞춘다.
+  // (after로 이어 받으면, 내가 보낸 직후 그보다 조금 먼저 온 상대 메시지를 건너뛰는 문제가 있었다)
   async function pullMessages(arrowId) {
     if (!chatApi()) return false;
     const lc = local[arrowId] || (local[arrowId] = { messages: [] });
-    const have = lc.sv || [];
-    const after = have.length ? have[have.length - 1].at : undefined;
-    const got = (await QupApi.messages(arrowId, after)) || [];
-    const ids = new Set(have.map(m => m.sid));
-    const fresh = got.map(fromServerMsg).filter(m => !ids.has(m.sid));
-    if (!fresh.length) return false;
-    lc.sv = [...have, ...fresh].sort((x, y) => x.ts - y.ts);
-    return true;
+    let got;
+    try { got = (await QupApi.messages(arrowId)) || []; }
+    catch (e) {
+      const err = e.status === 403 ? '이 화살의 주선자만 대화를 볼 수 있어요 (403)' : (e.message || '메시지를 불러오지 못했어요');
+      const changed = lc.pullError !== err; lc.pullError = err; return changed;
+    }
+    const next = got.map(fromServerMsg).sort((x, y) => x.ts - y.ts);
+    const changed = JSON.stringify(next.map(m => m.sid)) !== JSON.stringify((lc.sv || []).map(m => m.sid)) || !!lc.pullError;
+    lc.sv = next; lc.pullError = '';
+    return changed;
   }
   async function markRead(arrowId) {
     if (!chatApi()) return;
@@ -185,6 +189,7 @@ const Cupid = (() => {
     if (!ch?.server || !chatApi()) return false;
     let changed = false;
     try { changed = await pullMessages(ch.arrowId); } catch { return false; }
+    ch.pullError = local[ch.arrowId]?.pullError || '';
     if (!changed) return false;
     const lc = local[ch.arrowId];
     const memo = ch.messages[0];
@@ -204,7 +209,7 @@ const Cupid = (() => {
       // 서버 메시지: 안 읽은 메시지가 있거나 아직 한 번도 안 받은 방만 불러온다
       await Promise.all([...(sent || []), ...(received || [])].map(a => {
         const lc = local[String(a.id)];
-        return (!lc?.sv || Number(a.unread) > 0) ? pullMessages(String(a.id)).catch(() => false) : false;
+        return (!lc?.sv || lc.pullError || Number(a.unread) > 0) ? pullMessages(String(a.id)).catch(() => false) : false;
       }));
       const next = [
         ...(received || []).map(a => chatFromArrow(a, 'in', notes)),
@@ -720,6 +725,7 @@ const Cupid = (() => {
           </div>
         </div>
         ${flowHtml(ch)}
+        ${ch.pullError ? `<div class="hint" style="color:var(--text);">메시지를 서버에서 불러오지 못했어요 · ${E(ch.pullError)}</div>` : ''}
         <div class="chat-log">
           ${ch.messages.map(m => `<div class="chat-msg ${m.from === 'system' ? 'system' : m.from} ${/^\[화살 메모\]/.test(m.text) ? 'memo' : ''}">${E(m.text)}</div>`).join('')}
         </div>
