@@ -2,7 +2,7 @@
 
 사내 크루 전용 주선자 중심 지인 매칭 앱의 해커톤 프로토타입입니다. 백엔드 없이 목업 데이터로 동작하는 정적 웹(HTML/CSS/JS)입니다.
 
-- **최신 웹 URL**: `https://<GitHub계정>.github.io/<저장소이름>/` (오너가 Pages 설정 후 여기에 적어 주세요)
+- **최신 웹 URL**: https://juliesp-creator.github.io/QUP/
 - **공용 프롬프트**: [PROMPT.md](PROMPT.md) — Claude에게 화면을 만들게 할 때 맨 앞에 붙여넣는 기준 문서
 - `main`에 머지되면 1~2분 안에 위 URL에 자동 반영됩니다.
 
@@ -10,10 +10,10 @@
 
 | 화면 | 파일 | 담당 |
 |---|---|---|
-| 홈 | `docs/index.html` | |
-| 크루 픽 | `docs/feed.html` | |
-| 찜 | `docs/likes.html` | |
-| 내 화살통 | `docs/my.html` | |
+| 홈 | `docs/index.html` |julie.sp|
+| 크루 픽 | `docs/feed.html` |millie.on|
+| 찜 | `docs/likes.html` |millie.on|
+| 내 화살통 | `docs/my.html` |ley.im|
 
 새 화면(예: 지인 상세, 채팅방)을 추가할 때는 `docs/`에 새 HTML 파일을 만들고, 아래 "화면 파일 형식"을 따르세요.
 
