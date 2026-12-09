@@ -62,7 +62,7 @@ const Match = (() => {
     return {
       age: Number((m.match(/(\d+)\s*세/) || [])[1]) || undefined,
       gender: (m.match(/여성|남성/) || [])[0],
-      residence: m.split('·').slice(2).join(' ').trim() || undefined
+      residence: m.split(' · ').slice(2).join(' ').trim() || undefined
     };
   };
   const norm = (p) => {

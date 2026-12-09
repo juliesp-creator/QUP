@@ -102,3 +102,31 @@ function statusBadge(status) {
   const cls = { '탐색 중': 'gray', '화살 도착': '', '주선자 조율 중': 'dark', '소개 성사': 'dark' }[status];
   return `<span class="pixel-badge ${cls === undefined ? 'gray' : cls}">${status}</span>`;
 }
+
+// ------------------------------------------------------------
+// profileOf(p) — 프로필 읽기용 변환 도우미 (julie.sp)
+// 옛 이름(region/tags/quote/meta/crew)과 기준 이름(residence/hobbies/comment/voucher)을
+// 둘 다 읽어서, 두 이름이 모두 채워진 새 객체를 돌려준다. 원본은 바꾸지 않는다.
+// 화면에서는 `const p = profileOf(c)` 로 한 번 감싸고 p.residence, p.hobbies, p.comment 로 읽으면
+// 데이터 필드 이름이 바뀌거나 폼으로 새로 등록한 지인이 섞여도 깨지지 않는다.
+// ------------------------------------------------------------
+function profileOf(p) {
+  p = p || {};
+  const meta = String(p.meta || '');                       // '29세 · 여성 · 서울 송파'
+  const crew = String(p.crew || '').match(/^(\S+)\s+(\S+)\s+크루/);   // '기획팀 제이 크루 보증'
+  const residence = p.residence ?? p.region ?? (meta.split(' · ').slice(2).join(' ').trim() || '');
+  const hobbies = Array.isArray(p.hobbies) ? p.hobbies : (Array.isArray(p.tags) ? p.tags : []);
+  const comment = p.comment ?? p.quote ?? '';
+  return {
+    ...p,
+    age: p.age ?? (Number((meta.match(/(\d+)\s*세/) || [])[1]) || undefined),
+    gender: p.gender ?? (meta.match(/여성|남성/) || [])[0] ?? '',
+    residence, region: p.region ?? residence,
+    hobbies, tags: Array.isArray(p.tags) ? p.tags : hobbies,
+    comment, quote: p.quote ?? comment,
+    idealType: p.idealType ?? p.ideal ?? '',
+    photos: Array.isArray(p.photos) ? p.photos : (p.photo ? [p.photo] : []),
+    smoking: p.smoking || '비공개', drinking: p.drinking || '비공개', religion: p.religion || '비공개',
+    voucher: p.voucher ?? { team: crew ? crew[1] : '', name: crew ? crew[2] : '', level: p.crewLv ?? 1 }
+  };
+}

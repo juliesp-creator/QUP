@@ -65,7 +65,9 @@
 
 - 선택 항목이 '비공개'면 줄을 숨기거나 `—`로 표시한다.
 - 사진은 블러·모자이크 없이 그대로 보여 준다. 카드에는 대표 사진(0번)을, 프로필 상세에는 전체 사진을 노출한다. "사진은 매칭 후 공개" 같은 문구는 쓰지 않는다.
-- 현재 `data.js`의 목업은 일부 필드만 쓰는 간소화 버전이다. 이 표가 기준이다.
+- 이 표의 이름(`residence`, `hobbies`, `comment`, `voucher`)이 기준이다. 옛 목업 이름(`region`, `tags`, `quote`, `crew`)도 `data.js`에 같이 들어 있어서 기존 화면은 그대로 동작한다.
+- 화면에서 프로필을 읽을 때는 `const p = profileOf(c)`(`shared.js`)로 한 번 감싸 쓴다. 옛 이름과 기준 이름을 모두 채워 주므로, 필드 이름이 바뀌어도, 등록 폼으로 새로 만든 지인이 섞여도 깨지지 않는다. 원본 객체는 바꾸지 않는다.
+- 새 코드는 기준 이름으로 읽는다. 옛 이름은 새로 쓰지 않는다.
 
 ## 6. 파일 · 협업 규칙
 - 담당표:
@@ -76,7 +78,7 @@
 - 각 화면은 `mountShell('탭id')`로 공통 틀을 붙이고 `renderPage()`에서 `#app-main` 내용만 그린다. 기존 파일을 그대로 참고한다. 홈은 `mountShell('home', { bell: true })`로 알림 아이콘을 켠다.
 - **내 담당 파일만 수정한다.** `shared.css`, `shared.js`, `data.js`, 이미지는 수정하지 않고 필요하면 julie.sp에게 요청한다.
 - 매칭 점수: `docs/match.js`의 `Match.bestScoreFor(후보, myFriends)`(0~100)와 `Match.scorePair(지인, 후보)`(`{ score, reasons }`)를 쓴다. 직접 점수를 계산하지 않는다. (홈 추천 조합이 이미 사용 중)
-- 공통으로 쓸 수 있는 함수: `statusBadge(status)`(상태 뱃지 4종: 탐색 중 / 화살 도착 / 주선자 조율 중 / 소개 성사), `showToast(msg)`, `toggleLike(id)`, `openArrowSheet(id)`, `rerender()`.
+- 공통으로 쓸 수 있는 함수: `profileOf(p)`(프로필 읽기 변환), `statusBadge(status)`(상태 뱃지 4종: 탐색 중 / 화살 도착 / 주선자 조율 중 / 소개 성사), `showToast(msg)`, `toggleLike(id)`, `openArrowSheet(id)`, `rerender()`.
 - 화면 이동은 하단 탭 바 링크(`index.html`, `feed.html`, `likes.html`, `my.html`)와 `chat.html`(홈 알림 아이콘, 화살 쏜 뒤, 내 지인 카드의 '주선자 채팅 가기')를 쓴다.
 - 브랜치 `screen/<화면>-<이름>`에서 작업하고 Pull Request로 올린다. `main`에 직접 푸시하지 않는다.
 - localStorage 키는 `qup_`로 시작한다. 토큰, 개인정보, 실제 사진은 커밋하지 않는다.
