@@ -30,6 +30,13 @@
 //   await QupApi.respondInvite(token, accept)    한 번만. 성사되면 남성 쪽 응답에 contact(여성 연락처)
 //   await QupApi.notifications()                 알림톡 대신 쌓아 둔 알림 (내 알림 + 내 지인에게 갈 수락 링크)
 //
+// 주선자 채팅 (chat.html 요청). 화살 하나 = 채팅방 하나, 보낸 쪽 · 받은 쪽 주선자만 (그 외 403)
+//   await QupApi.messages(arrowId, after?)       [{ id, arrowId, mine, text, createdAt(ISO) }]  after(ISO) 이후만
+//   await QupApi.sendMessage(arrowId, text)      → message. 500자까지, 연락처·SNS 계정이 있으면 400
+//                                                끝난 화살(CUPID_DECLINED · DECLINED · EXPIRED)은 409 (읽기만)
+//   await QupApi.markRead(arrowId)               읽음 처리
+//   화살 목록(sentArrows / receivedArrows)의 각 화살: unread(내가 안 읽은 메시지 수), chatOpen(보낼 수 있는지)
+//
 // 서버: Cloudflare Worker (저장소 밖 qup-photo-worker). 사내망에서는 workers.dev 가 막혀 있어
 //       휴대폰 데이터 등 사외망에서 써야 한다.
 // localStorage 키: qup_auth_token, qup_auth_user, (개발용) qup_photo_api
@@ -104,7 +111,12 @@ const QupApi = {
   async respondInvite(token, accept) { return this.req('POST', `/api/invite/${encodeURIComponent(token)}/respond`, { accept: !!accept }); },
 
   // 알림 (알림톡 채널이 생기기 전까지 화면에서 확인)
-  async notifications() { return (await this.req('GET', '/api/notifications')).notifications; }
+  async notifications() { return (await this.req('GET', '/api/notifications')).notifications; },
+
+  // 주선자 채팅 (화살 하나 = 채팅방 하나, 양쪽 주선자만)
+  async messages(arrowId, after) { return (await this.req('GET', `/api/arrows/${encodeURIComponent(arrowId)}/messages${after ? `?after=${encodeURIComponent(after)}` : ''}`)).messages; },
+  async sendMessage(arrowId, text) { return (await this.req('POST', `/api/arrows/${encodeURIComponent(arrowId)}/messages`, { text })).message; },
+  async markRead(arrowId) { await this.req('POST', `/api/arrows/${encodeURIComponent(arrowId)}/read`); }
 };
 
 // ---------- 로그인 · 가입 시트 ----------
