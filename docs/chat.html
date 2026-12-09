@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>큡(Qup) · 주선자 채팅</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body>
+  <!-- 담당: serina.de · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
+  <script src="data.js"></script>
+  <script src="shared.js"></script>
+  <script>
+    mountShell('chat');
+
+    // ===== 주선자 채팅 =====
+    // 상대 크루가 화살을 받으면 1:1 채팅방이 열린다.
+    // TODO(담당자): 양쪽 지인 의사 확인 단계 → 확인 후 남자 → 여자 순서로 연락처 전달 흐름
+    function sendChatMsg(chatId) {
+      const input = document.getElementById('chat-input-' + chatId);
+      const text = input.value.trim();
+      if (!text) return;
+      const target = chats.find(c => c.id === chatId);
+      if (!target) return;
+      target.messages.push({ from: 'mine', text });
+      saveState('qup_bw_chats', chats);
+      rerender();
+    }
+
+    function renderPage() {
+      document.getElementById('app-main').innerHTML = `
+        <div class="section-head">
+          <h2 class="section-title">주선자 1:1 채팅</h2>
+          <span class="section-sub">크루 간 조율</span>
+        </div>
+        ${chats.map(ch => `
+          <div class="pixel-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <strong style="font-family:var(--font-pixel); font-size:13px;">${ch.partnerCrew}</strong>
+              <span class="pixel-badge">${ch.pairLabel}</span>
+            </div>
+            <div class="chat-log">
+              ${ch.messages.map(msg => `<div class="chat-msg ${msg.from}">${msg.text}</div>`).join('')}
+            </div>
+            <div class="chat-input-row">
+              <input type="text" class="input" id="chat-input-${ch.id}" placeholder="크루에게 답장 남기기" onkeydown="if(event.key==='Enter') sendChatMsg('${ch.id}')" />
+              <button class="btn btn-dark btn-sm" onclick="sendChatMsg('${ch.id}')">전송</button>
+            </div>
+            <div class="quote-box" style="margin:12px 0 0;">
+              <strong>연락처 전달</strong><br/>
+              <span style="color:var(--muted);">양쪽 지인의 의사를 확인한 뒤 남자 → 여자 순서로 연락처를 전달합니다. (구현 예정)</span>
+            </div>
+          </div>`).join('')}`;
+    }
+    renderPage();
+  </script>
+</body>
+</html>

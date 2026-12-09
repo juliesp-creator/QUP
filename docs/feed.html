@@ -3,27 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>큡(Qup) · 크루 픽</title>
+  <title>큡(Qup) · 탐색</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
   <link rel="stylesheet" href="shared.css" />
 </head>
 <body>
-  <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). match.js: 찜 폴더·화살 (millie.on) -->
+  <!-- 담당: millie.on · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
-  <script src="match.js"></script>
+  <script src="card.js"></script>
+  <script src="arrow.js"></script>
   <script>
     mountShell('feed');
-    mountMatchSheets();
 
-    // ===== 크루 픽 탐색 피드 (담당: millie.on) =====
-    // 필터 4종: 성별 · 나이대 · 활동 지역 · 키워드(매력 태그)
+    // ===== 탐색 리스트 (피드) =====
+    // 상단 필터 칩: 성별 · 나이대 · 활동 지역 · 키워드(매력 태그)
+    // 카드는 card.js의 cardHtml(c), 화살 쏘기 시트는 arrow.js
+
+    // 나이대: 20~26 / 27~29 / 30~36 / 37~39. 그 밖의 나이는 '40대'처럼 십 단위로 묶는다.
+    const AGE_GROUPS = ['20대 초-중', '20대 후반', '30대 초-중', '30대 후반'];
+    function ageGroup(age) {
+      const decade = Math.floor(age / 10) * 10;
+      if (decade !== 20 && decade !== 30) return `${decade}대`;
+      return `${decade}대 ${age % 10 >= 7 ? '후반' : '초-중'}`;
+    }
+
     const FILTERS = [
       { key: 'gender', label: '성별', options: () => ['여성', '남성'], match: (c, v) => c.gender === v },
       { key: 'ageGroup', label: '나이대', options: () => AGE_GROUPS, match: (c, v) => ageGroup(c.age) === v },
       { key: 'region', label: '활동 지역', options: () => [...new Set(INITIAL_CANDIDATES.map((c) => c.region))], match: (c, v) => c.region === v },
-      // 매력 태그는 주선자 한줄평에서 AI가 추출할 예정. 지금은 data.js의 tags를 그대로 써요.
+      // 매력 태그는 주선자 한줄평에서 AI가 추출할 예정. 지금은 data.js의 tags를 그대로 쓴다.
       { key: 'keyword', label: '키워드', options: () => [...new Set(INITIAL_CANDIDATES.flatMap((c) => c.tags))], match: (c, v) => c.tags.includes(v) },
     ];
     let filters = loadState('qup_millie_feed_filters', {});
@@ -35,13 +45,20 @@
       renderPage();
     }
 
+    function resetFilters() {
+      filters = {};
+      saveState('qup_millie_feed_filters', filters);
+      renderPage();
+    }
+
     function openFilter(key) {
+      ensureCardSheets();
       const f = FILTERS.find((x) => x.key === key);
       document.getElementById('option-sheet-title').textContent = f.label;
       document.getElementById('option-sheet-body').innerHTML = ['전체', ...f.options()].map((opt) => {
         const active = (filters[key] || '전체') === opt;
         const value = opt === '전체' ? '' : opt;
-        return `<button class="chip ${active ? 'active' : ''}" onclick='setFilter("${key}", ${JSON.stringify(value)})'>${esc(opt)}</button>`;
+        return `<button class="chip ${active ? 'active' : ''}" onclick='setFilter("${key}", ${JSON.stringify(value)})'>${escHtml(opt)}</button>`;
       }).join('');
       document.getElementById('option-sheet').classList.add('open');
     }
@@ -53,13 +70,13 @@
         <div class="filter-row">
           ${FILTERS.map((f) => `
             <button class="chip ${filters[f.key] ? 'active' : ''}" onclick="openFilter('${f.key}')">
-              ${esc(filters[f.key] || f.label)} ▾
+              ${escHtml(filters[f.key] || f.label)} ▾
             </button>`).join('')}
-          ${anyFilter ? `<button class="chip" onclick="filters = {}; saveState('qup_millie_feed_filters', filters); renderPage();">초기화</button>` : ''}
+          ${anyFilter ? `<button class="chip" onclick="resetFilters()">초기화</button>` : ''}
         </div>
-        ${list.length ? list.map((c) => matchCardHtml(c)).join('') : `
+        ${list.length ? list.map((c) => cardHtml(c)).join('') : `
           <div class="empty-state">
-            <div style="font-family:var(--font-pixel); margin-bottom:6px;">조건에 맞는 크루 픽이 없어요</div>
+            <div style="font-family:var(--font-pixel); margin-bottom:6px;">조건에 맞는 지인이 없어요</div>
             <div style="font-size:13px; color:var(--muted);">필터를 바꾸거나 초기화해 보세요.</div>
           </div>`}`;
     }

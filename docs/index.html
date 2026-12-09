@@ -9,30 +9,32 @@
   <link rel="stylesheet" href="shared.css" />
 </head>
 <body>
-  <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). 이 파일에서는 renderPage()만 수정하세요. -->
+  <!-- 담당: julie.sp · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
+  <script src="arrow.js"></script>
   <script>
-    mountShell('home');
+    mountShell('home', { bell: true });
 
-    // ===== 홈 화면 (담당: ____) =====
+    // ===== 홈 =====
+    // 상단: Qup 로고 + 알림 아이콘(도착한 화살) / 요약 배너: 내 화살 현황 / 탐색 섹션 2개
     function renderPage() {
       const rec = INITIAL_CANDIDATES[3];
       document.getElementById('app-main').innerHTML = `
         <div class="hero-card">
           <img class="hero-img" src="chunsik-pixel.png" alt="화살 쏘는 픽셀 춘식이" />
           <div style="flex:1; min-width:0;">
-            <div class="hero-bubble">오늘도 춘식이가 화살 배달 중</div>
+            <div class="hero-bubble">내 화살 현황</div>
             <div class="hero-stats">
               <div class="hero-stat" onclick="location.href='likes.html'">쏜 화살<strong>${sentCount}</strong></div>
-              <div class="hero-stat" onclick="location.href='my.html'">받은 화살<strong>2</strong></div>
-              <div class="hero-stat" onclick="location.href='my.html'">조율 중<strong>${chats.length}</strong></div>
+              <div class="hero-stat" onclick="location.href='chat.html'">받은 화살<strong>${ARROWS_RECEIVED}</strong></div>
+              <div class="hero-stat" onclick="location.href='my.html'">성사<strong>${MATCHED_COUNT}</strong></div>
             </div>
           </div>
         </div>
 
         <div class="section-head">
-          <h2 class="section-title">방금 올라온 크루 픽</h2>
+          <h2 class="section-title">방금 올라온 크루 보증 프로필</h2>
           <span class="section-sub" onclick="location.href='feed.html'">전체 보기 &gt;</span>
         </div>
         <div class="h-scroll">
@@ -49,7 +51,7 @@
         </div>
 
         <div class="section-head">
-          <h2 class="section-title">내 지인과 케미 추천</h2>
+          <h2 class="section-title">내 지인과 조건 맞는 추천 조합</h2>
           <span class="section-sub">알고리즘 매칭 TOP</span>
         </div>
         <div class="pixel-card">

@@ -9,15 +9,15 @@
   <link rel="stylesheet" href="shared.css" />
 </head>
 <body>
-  <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). match.js: 찜 폴더·화살 (millie.on) -->
+  <!-- 담당: millie.on · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
-  <script src="match.js"></script>
+  <script src="card.js"></script>
+  <script src="arrow.js"></script>
   <script>
     mountShell('likes');
-    mountMatchSheets();
 
-    // ===== 찜 화면 (담당: millie.on) =====
+    // ===== 찜 리스트 (화살 쏜 리스트) =====
     // [찜 목록] 내 지인별 폴더 → 폴더 안에서 화살 쏘기 / [쏜 화살] 내가 쏜 화살과 진행 상태
     const params = new URLSearchParams(location.search);
     let segment = params.get('tab') === 'sent' ? 'sent' : 'likes';
@@ -40,7 +40,7 @@
           <div class="empty-state">
             <div style="font-family:var(--font-pixel); margin-bottom:6px;">아직 등록한 지인이 없어요</div>
             <div style="font-size:13px; color:var(--muted); margin-bottom:14px;">지인을 등록하면 지인별 찜 목록이 생겨요.</div>
-            <button class="btn btn-dark btn-sm" onclick="location.href='my.html'">내 화살통으로</button>
+            <button class="btn btn-dark btn-sm" onclick="location.href='my.html'">내 지인으로</button>
           </div>`;
       }
       return `
@@ -51,11 +51,11 @@
             <div class="pixel-card" style="cursor:pointer;" role="button" tabindex="0" onclick="openFolder('${m.id}')"
                  onkeydown="if(event.key==='Enter') openFolder('${m.id}')">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <span class="card-title" style="margin:0;">${esc(m.name)}</span>
+                <span class="card-title" style="margin:0;">${escHtml(m.name)}</span>
                 <span class="pixel-badge ${n ? 'dark' : 'gray'}">찜 ${n}</span>
               </div>
-              <div class="card-sub">${esc(m.meta)} · ${esc(m.job)}</div>
-              <div style="font-size:12px; color:var(--muted); margin-top:6px;">${esc(firstName(m.name))}에게 소개하고 싶은 크루 픽 보기 &gt;</div>
+              <div class="card-sub">${escHtml(m.meta)} · ${escHtml(m.job)}</div>
+              <div style="font-size:12px; color:var(--muted); margin-top:6px;">${escHtml(firstName(m.name))}에게 소개하고 싶은 상대 보기 &gt;</div>
             </div>`;
         }).join('')}`;
     }
@@ -67,14 +67,14 @@
       return `
         <button class="btn btn-sm" onclick="openFolder(null)">&lt; 지인별 찜 목록</button>
         <div class="section-head">
-          <h2 class="section-title">${esc(firstName(m.name))}에게 소개하고 싶은 크루 픽</h2>
+          <h2 class="section-title">${escHtml(firstName(m.name))}에게 소개하고 싶은 상대</h2>
           <span class="section-sub">${items.length}명</span>
         </div>
-        ${items.length ? items.map((c) => matchCardHtml(c, { folderId: m.id })).join('') : `
+        ${items.length ? items.map((c) => cardHtml(c, { folderId: m.id })).join('') : `
           <div class="empty-state">
-            <div style="font-family:var(--font-pixel); margin-bottom:6px;">아직 찜한 크루 픽이 없어요</div>
-            <div style="font-size:13px; color:var(--muted); margin-bottom:14px;">크루 픽 탭에서 찜하기를 누르고 ${esc(firstName(m.name))}을(를) 골라 보세요.</div>
-            <button class="btn btn-dark btn-sm" onclick="location.href='feed.html'">크루 픽 둘러보기</button>
+            <div style="font-family:var(--font-pixel); margin-bottom:6px;">아직 찜한 상대가 없어요</div>
+            <div style="font-size:13px; color:var(--muted); margin-bottom:14px;">탐색 탭에서 찜하기를 누르고 ${escHtml(firstName(m.name))}을(를) 골라 보세요.</div>
+            <button class="btn btn-dark btn-sm" onclick="location.href='feed.html'">탐색 둘러보기</button>
           </div>`}`;
     }
 
@@ -83,22 +83,22 @@
         return `
           <div class="empty-state">
             <div style="font-family:var(--font-pixel); margin-bottom:6px;">아직 쏜 화살이 없어요</div>
-            <div style="font-size:13px; color:var(--muted); margin-bottom:14px;">크루 픽에서 내 지인과 어울리는 상대에게 화살을 쏴 보세요.</div>
-            <button class="btn btn-dark btn-sm" onclick="location.href='feed.html'">크루 픽 둘러보기</button>
+            <div style="font-size:13px; color:var(--muted); margin-bottom:14px;">탐색에서 내 지인과 어울리는 상대에게 화살을 쏴 보세요.</div>
+            <button class="btn btn-dark btn-sm" onclick="location.href='feed.html'">탐색 둘러보기</button>
           </div>`;
       }
       const groups = {};
       arrows.forEach((a) => { (groups[a.fromId] = groups[a.fromId] || { name: a.fromName, list: [] }).list.push(a); });
       return Object.values(groups).map((g) => `
-        <div class="section-head"><h2 class="section-title">${esc(firstName(g.name))}의 화살</h2><span class="section-sub">${g.list.length}개</span></div>
+        <div class="section-head"><h2 class="section-title">${escHtml(firstName(g.name))}의 화살</h2><span class="section-sub">${g.list.length}개</span></div>
         ${g.list.map((a) => `
           <div class="pixel-card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <span class="card-title" style="margin:0;">&gt; ${esc(a.toName)}</span>
+              <span class="card-title" style="margin:0;">&gt; ${escHtml(a.toName)}</span>
               <span class="pixel-badge ${a.status === 'MATCHED' ? 'dark' : a.status === 'WAITING' ? '' : 'gray'}">${ARROW_LABEL[a.status]}</span>
             </div>
-            <div class="card-sub">[${esc(a.toCrew)}]</div>
-            <div class="quote-box">${esc(a.memo)}</div>
+            <div class="card-sub">[${escHtml(a.toCrew)}]</div>
+            <div class="quote-box">${escHtml(a.memo)}</div>
             <div style="font-size:12.5px; color:var(--muted);">${ARROW_DESC[a.status]}</div>
             ${a.status === 'WAITING' && a.expiresAt ? `<div style="font-size:12px; color:var(--muted);">응답 기한 ${new Date(a.expiresAt).toLocaleDateString('ko-KR')}</div>` : ''}
             <div class="card-actions" style="margin-top:10px;">
