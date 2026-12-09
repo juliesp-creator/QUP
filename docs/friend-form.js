@@ -141,7 +141,7 @@ function ensureFriendSheet() {
         <div class="ff-err" data-ff-err="relation"></div>
 
         <span class="field-label ff-req">소개글 <span class="ff-count" id="ff-intro-count">0/${FF_INTRO_MAX}</span></span>
-        <div class="ff-hint">어떤 사람인지 편하게 적어 주세요. 카드에는 AI가 한 줄로 요약해서 보여 줘요.</div>
+        <div class="ff-hint">다른 주선자에게 잘 어필될 수 있도록 어떤 사람인지 상세히 적어주세요! 상세히 적을수록 잘 매칭될 확률이 높아져요!</div>
         <textarea class="input" id="ff-intro" maxlength="${FF_INTRO_MAX}" rows="7" placeholder="예: 대학 때부터 8년째 알고 지낸 친구예요. 약속 시간을 칼같이 지키고, 웃음 코드가 잘 맞아서 같이 있으면 편해요. 주말엔 한강에서 러닝하고 요리하는 걸 좋아해요."></textarea>
         <div class="ff-err" data-ff-err="intro"></div>
 
@@ -484,18 +484,31 @@ function ffScore(ms) {
 
 // ---------- 소개글 요약: 서버(Gemini) → 실패하면 첫 문장 ----------
 // 공통 데이터의 comment(100자 이내, 카드에 보이는 한마디)에 요약을 넣는다.
-async function ffSummarize(text) {
+// 짧은 문자열 해시 (요약에 쓴 정보가 바뀌었는지 비교용)
+function ffHash(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+// 소개글 요약 + 해시태그(최대 3개)를 한 번에 받는다.
+//   서버에 닿지 못하면 요약 = 소개글 첫 문장, 해시태그 = 취미 앞 3개
+async function ffSummarize(text, info = {}) {
+  const localTags = (info.hobbies || []).map((h) => String(h).replace(/[#\s]/g, '')).filter(Boolean).slice(0, 3);
   try {
     const res = await fetch(`${FF_PHOTO_API}/summarize`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
-      signal: AbortSignal.timeout(8000)
+      body: JSON.stringify({ text, profile: info }),
+      signal: AbortSignal.timeout(10000)
     });
     const r = await res.json();
-    if (res.ok && r.summary) return { text: String(r.summary).slice(0, 100), source: 'ai' };
+    if (res.ok && r.summary) {
+      const tags = Array.isArray(r.hashtags) ? r.hashtags.slice(0, 3) : [];
+      return { text: String(r.summary).slice(0, 100), source: 'ai', hashtags: tags.length ? tags : localTags, hashtagSource: tags.length ? 'ai' : 'local' };
+    }
   } catch { /* 서버에 닿지 못함 → 아래 첫 문장 */ }
-  return { text: ffFirstSentence(text), source: 'local' };
+  return { text: ffFirstSentence(text), source: 'local', hashtags: localTags, hashtagSource: 'local' };
 }
 
 function ffFirstSentence(text, max = 60) {
@@ -546,15 +559,19 @@ async function submitNewFriend() {
   const prev = ffEditingId ? myFriends.find((x) => x.id === ffEditingId) : null;
   const intro = v('intro');
 
-  // 소개글이 바뀌었을 때만 다시 요약한다
-  let summary = prev && prev.intro === intro && prev.comment ? { text: prev.comment, source: prev.commentSource || 'local' } : null;
+  // 요약 · 해시태그에 쓰는 정보가 바뀌었을 때만 다시 만든다
+  const info = { gender: ffChoice.gender, job: v('job'), residence: v('residence'), hobbies, idealType: v('idealType'), relation: ffChoice.relation };
+  const sig = ffHash(JSON.stringify([intro, info]));
+  let summary = prev && prev.summarySig === sig && prev.comment && prev.hashtags
+    ? { text: prev.comment, source: prev.commentSource || 'local', hashtags: prev.hashtags, hashtagSource: prev.hashtagSource || 'local' }
+    : null;
   if (!summary) {
     ffSaving = true;
     const btn = document.getElementById('ff-submit');
     const label = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'AI가 소개글을 요약하는 중...';
-    summary = await ffSummarize(intro);
+    btn.textContent = 'AI가 요약 · 해시태그를 만드는 중...';
+    summary = await ffSummarize(intro, info);
     btn.disabled = false;
     btn.textContent = label;
     ffSaving = false;
@@ -568,6 +585,8 @@ async function submitNewFriend() {
     idealType: v('idealType'), photos,
     relation: ffChoice.relation, intro,                       // 관계 · 소개글 원문 (공통 데이터에 추가 요청 필드)
     comment: summary.text, commentSource: summary.source,     // 카드에 보이는 한마디 = 소개글 요약
+    hashtags: summary.hashtags, hashtagSource: summary.hashtagSource, tags: summary.hashtags,   // 카드의 해시태그 (최대 3개)
+    summarySig: sig,
     religion: ffChoice.religion, smoking: ffChoice.smoking, drinking: ffChoice.drinking,
     // 화살 쏘기 시트(arrow.js) 등 기존 화면이 읽는 필드
     meta: `${age}세 · ${ffChoice.gender} · ${v('residence')}`, quote: summary.text, ideal: v('idealType')
