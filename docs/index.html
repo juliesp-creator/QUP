@@ -237,7 +237,7 @@
       document.getElementById('app-main').innerHTML = `
         <div class="home-hero">
           <div class="home-hello">오늘도 좋은 인연,<br/>이어볼까요?${live ? '<span class="srv-live">서버 연동 중</span>' : ''}</div>
-          <img class="hero-cupid" src="${AVATARS[1]}" alt="큐피드 춘식이" />
+          <img class="hero-cupid" src="${AVATARS[serverCupidLevel() || 1]}" alt="큐피드 춘식이" />
         </div>
 
         <div class="summary">

@@ -39,6 +39,12 @@ const TABS = [
 function onBellClick() { location.href = 'chat.html'; }
 
 // opts.bell = true 이면 상단 오른쪽에 알림 아이콘(도착한 화살) 표시 → chat.html
+// 서버(크루 로그인)로 연동한 상태의 큐피드 레벨 — 현재는 베테랑(Lv.4)으로 고정. 로그인 전에는 null이라 기존 계산을 그대로 쓴다.
+const SERVER_CUPID_LEVEL = 4;
+function serverCupidLevel() {
+  return (typeof loadState === 'function' && loadState('qup_auth_token', null) && loadState('qup_auth_user', null)) ? SERVER_CUPID_LEVEL : null;
+}
+
 function mountShell(activeTab, opts = {}) {
   const nav = TABS.map(t => `
     <a class="nav-item ${t.id === activeTab ? 'active' : ''}" href="${t.href}">

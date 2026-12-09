@@ -190,6 +190,8 @@ const Cupid = (() => {
     let i = 0;
     for (let k = 1; k < 5; k++) { if (RULES[k](s)) i = k; else break; }
     if (s.wed) i = 5;
+    const sv = serverCupidLevel();            // 서버 연동 상태면 최소 베테랑(Lv.4)
+    if (sv && i < sv - 1) i = sv - 1;
     const next = i < 4 ? i + 1 : null;
     const needs = next ? NEEDS[next](s) : [];
     const pct = next ? Math.round(needs.reduce((a, [, v, g]) => a + Math.min(1, v / g), 0) / needs.length * 100) : 100;

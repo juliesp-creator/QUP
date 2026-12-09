@@ -73,7 +73,10 @@
     }
 
     // ----- 내 프로필 카드: 계정 + 큐피드 등급 라벨 (상세는 시트) -----
-    const MY_LEVEL = { lv: 1, info: LEVELS[0], progress: 0, next: '다음 Lv.2까지 · 첫 매칭 성사 0 / 1' }; // 목업: 레벨 계산은 추후
+    const _svLv = serverCupidLevel();     // 서버 연동 상태면 베테랑(Lv.4), 아니면 Lv.1 (목업: 레벨 계산은 추후)
+    const MY_LEVEL = _svLv
+      ? { lv: _svLv, info: LEVELS[_svLv - 1], progress: 0, next: _svLv < 5 ? `다음 ${LEVELS[_svLv].lv}까지 · ${LEVELS[_svLv].cond}` : '최고 레벨 달성' }
+      : { lv: 1, info: LEVELS[0], progress: 0, next: '다음 Lv.2까지 · 첫 매칭 성사 0 / 1' };
 
     function profileCard() {
       const e = ffEsc;
