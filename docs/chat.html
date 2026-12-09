@@ -80,8 +80,9 @@
 //     CUPID_REVIEW 화살 도착 → (받은 쪽 주선자 reviewArrow) → WAITING 크루 수락, 두 당사자에게 수락 링크
 //     → 내 지인에게 수락 링크 전달(프로필 카드) → 당사자 응답 대기 → MATCHED 소개 성사 / DECLINED·EXPIRED·CUPID_DECLINED 종료
 //   내 지인에게 갈 수락 링크는 QupApi.notifications()에서 화살 id로 찾는다.
-//   주선자끼리 주고받는 메시지는 서버 API가 아직 없어서 이 기기에만 저장한다 (qup_serina_chat:u:<계정>).
-//   상대 크루가 수락·거절하면 20초마다 다시 불러와 반영한다.
+//   주선자끼리 주고받는 메시지: QupApi.messages / sendMessage / markRead (화살의 양쪽 주선자만).
+//     서버에 이 함수가 없으면 예전처럼 이 기기에만 저장한다. 안내(system) 메시지는 항상 이 기기에만 남긴다.
+//   화살 목록은 20초마다, 열어 둔 채팅방의 새 메시지는 5초마다 다시 불러온다.
 // ============================================================
 
 const Cupid = (() => {
@@ -130,7 +131,9 @@ const Cupid = (() => {
       cardYou: asked ? 'link' : null,             // 상대 쪽 당사자에게도 서버가 수락 링크를 보낸다
       me: null, you: null, after: !!lc.after,
       expiresAt: a.expiresAt || null,
-      unread: dir === 'in' && a.status === 'CUPID_REVIEW' && !lc.read ? 1 : 0
+      chatOpen: a.chatOpen !== false,
+      // 안 읽은 수: 서버 unread(상대 크루 메시지) + 아직 확인 안 한 받은 화살 1
+      unread: (Number(a.unread) || 0) + (dir === 'in' && a.status === 'CUPID_REVIEW' && !lc.read ? 1 : 0)
     };
   }
   function inviteLinkFor(arrowId, friendId, notes) {
@@ -153,10 +156,43 @@ const Cupid = (() => {
       id: 'sv_' + id, arrowId: id, server: true,
       partnerCrew: crewLabel(otherRaw), pairLabel: `${first(friend.name)} ↔ ${first(partner.name)}`,
       friend, partner, invite: inviteLinkFor(id, meId, notes),
-      messages: [memo, ...lc.messages],
+      messages: [memo, ...[...lc.messages, ...(lc.sv || [])].sort((x, y) => (x.ts || 0) - (y.ts || 0))],
       flow: flowFromArrow(a, dir, lc)
     };
   }
+  // ---- 서버 메시지 ----
+  const chatApi = () => serverOn() && typeof QupApi.messages === 'function';
+  const fromServerMsg = m => ({ sid: String(m.id), from: m.mine ? 'mine' : 'other', text: m.text, ts: new Date(m.createdAt).getTime(), at: m.createdAt });
+  // 한 화살의 새 메시지를 받아 lc.sv에 더한다. 새 메시지가 있었으면 true.
+  async function pullMessages(arrowId) {
+    if (!chatApi()) return false;
+    const lc = local[arrowId] || (local[arrowId] = { messages: [] });
+    const have = lc.sv || [];
+    const after = have.length ? have[have.length - 1].at : undefined;
+    const got = (await QupApi.messages(arrowId, after)) || [];
+    const ids = new Set(have.map(m => m.sid));
+    const fresh = got.map(fromServerMsg).filter(m => !ids.has(m.sid));
+    if (!fresh.length) return false;
+    lc.sv = [...have, ...fresh].sort((x, y) => x.ts - y.ts);
+    return true;
+  }
+  async function markRead(arrowId) {
+    if (!chatApi()) return;
+    try { await QupApi.markRead(arrowId); } catch { /* 읽음 표시는 실패해도 화면에는 영향 없음 */ }
+  }
+  // 열어 둔 채팅방만 새 메시지 확인 (5초마다). 새 메시지가 있으면 방을 다시 만들고 true.
+  async function pollRoom(ch) {
+    if (!ch?.server || !chatApi()) return false;
+    let changed = false;
+    try { changed = await pullMessages(ch.arrowId); } catch { return false; }
+    if (!changed) return false;
+    const lc = local[ch.arrowId];
+    const memo = ch.messages[0];
+    ch.messages = [memo, ...[...lc.messages, ...(lc.sv || [])].sort((x, y) => (x.ts || 0) - (y.ts || 0))];
+    saveLocal(); markRead(ch.arrowId);
+    return true;
+  }
+
   // 서버에서 화살을 다시 받아 채팅방 목록을 만든다. 바뀌었으면 true.
   async function refresh() {
     if (!serverOn()) return false;
@@ -165,6 +201,11 @@ const Cupid = (() => {
       const [sent, received, notes] = await Promise.all([
         QupApi.sentArrows(), QupApi.receivedArrows(), QupApi.notifications().catch(() => [])
       ]);
+      // 서버 메시지: 안 읽은 메시지가 있거나 아직 한 번도 안 받은 방만 불러온다
+      await Promise.all([...(sent || []), ...(received || [])].map(a => {
+        const lc = local[String(a.id)];
+        return (!lc?.sv || Number(a.unread) > 0) ? pullMessages(String(a.id)).catch(() => false) : false;
+      }));
       const next = [
         ...(received || []).map(a => chatFromArrow(a, 'in', notes)),
         ...(sent || []).map(a => chatFromArrow(a, 'out', notes))
@@ -183,7 +224,7 @@ const Cupid = (() => {
   // 이 기기에만 남기는 값(메시지·카드 전송·후기·읽음)을 저장한다
   function keepLocal(ch) {
     const lc = local[ch.arrowId] || (local[ch.arrowId] = { messages: [] });
-    lc.messages = ch.messages.slice(1);
+    lc.messages = ch.messages.slice(1).filter(m => !m.sid);   // 서버 메시지(sid)는 lc.sv에 따로 있다
     lc.cardMe = ch.flow.cardMe === 'link' ? lc.cardMe : ch.flow.cardMe;
     lc.after = !!ch.flow.after;
     lc.read = lc.read || ch.flow.unread === 0;
@@ -426,12 +467,31 @@ const Cupid = (() => {
   // 반환값: 'blocked' | 'sent'
   function send(ch, text, onChange) {
     if (CONTACT.test(text)) { sys(ch, '연락처·SNS 계정은 보낼 수 없어요. 양쪽 지인이 모두 수락하면 앱이 연락처를 전달해요.'); commit(ch, onChange); return 'blocked'; }
+    if (ch.server && chatApi()) return sendToServer(ch, text, onChange);
     ch.messages.push({ from: 'mine', text, ts: now() }); commit(ch, onChange);
     if (ch.server) return 'sent';   // 서버 모드: 자동 답장 없음
     const a = ANSWERS.find(([re]) => re.test(text));
     later(() => { other(ch, a ? a[1] : '좋은 질문이네요! 지인한테 물어보고 알려드릴게요.'); commit(ch, onChange); }, 1600);
     return 'sent';
   }
+  // 서버 모드: 서버에 저장해 상대 크루도 본다. 실패 이유(400 연락처·글자 수, 409 끝난 화살)는 서버 문구 그대로.
+  async function sendToServer(ch, text, onChange) {
+    try {
+      const m = await QupApi.sendMessage(ch.arrowId, text);
+      const lc = local[ch.arrowId] || (local[ch.arrowId] = { messages: [] });
+      const msg = fromServerMsg(m || { id: 'tmp_' + now(), mine: true, text, createdAt: new Date().toISOString() });
+      lc.sv = [...(lc.sv || []).filter(x => x.sid !== msg.sid), msg].sort((x, y) => x.ts - y.ts);
+      ch.messages.push(msg);
+      saveLocal(); onChange && onChange(ch);
+      return 'sent';
+    } catch (e) {
+      const msg = e.message || '메시지를 보내지 못했어요';
+      showToast(msg.length <= 40 ? msg : '메시지를 보내지 못했어요');
+      if (/연락처|SNS/.test(msg)) { sys(ch, '연락처·SNS 계정은 보낼 수 없어요. 양쪽 지인이 모두 수락하면 앱이 연락처를 전달해요.'); commit(ch, onChange); return 'blocked'; }
+      return 'failed';
+    }
+  }
+
   function templates(ch) {
     const m = friendOf(ch), p = partnerOf(ch), mn = first(m?.name), pn = first(p?.name);
     return [
@@ -476,7 +536,7 @@ const Cupid = (() => {
 
   return {
     STEPS, CHAT_STATUS, esc, first, flowOf, friendOf, partnerOf, genderOfFriend, crewLevelOf, crewReplyMin, fmtMin,
-    save, findChat, serverOn, refresh, serverState: () => serverState, seedIncoming, syncFriends, statusOfFriend, stats, level, checkLevelUp, stepIndex,
+    save, findChat, serverOn, pollRoom, markRead, chatApi, refresh, serverState: () => serverState, seedIncoming, syncFriends, statusOfFriend, stats, level, checkLevelUp, stepIndex,
     acceptArrow, declineArrow, cardSent, decide, markAfter, simulatePartner, send, templates, cardText, smsHref, copy, reset
   };
 })();
@@ -546,7 +606,10 @@ const Cupid = (() => {
       history.replaceState(null, '', ch ? `?id=${encodeURIComponent(ch.id)}` : location.pathname);
       if (ch) {
         Cupid.flowOf(ch).unread = 0;
-        if (ch.server) Cupid.save(ch); else saveState('qup_bw_chats', chats);
+        if (ch.server) {
+          Cupid.save(ch); Cupid.markRead(ch.arrowId);
+          Cupid.pollRoom(ch).then(changed => { if (changed && openId === ch.id) renderPage(); });
+        } else saveState('qup_bw_chats', chats);
         Cupid.simulatePartner(ch, onChange);
       }
       renderPage(); window.scrollTo(0, 0);
@@ -660,7 +723,7 @@ const Cupid = (() => {
         <div class="chat-log">
           ${ch.messages.map(m => `<div class="chat-msg ${m.from === 'system' ? 'system' : m.from} ${/^\[화살 메모\]/.test(m.text) ? 'memo' : ''}">${E(m.text)}</div>`).join('')}
         </div>
-        ${f.st === 'end' ? '' : `
+        ${f.st === 'end' || f.chatOpen === false ? (f.server ? '<div class="hint">끝난 소개라 메시지는 읽기만 할 수 있어요.</div>' : '') : `
         <div class="hint">추천 질문 · 누르면 입력창에 채워져요</div>
         <div class="tpl-row">${Cupid.templates(ch).map(([k], i) => `<button class="chip ${i === nextTpl ? 'active' : ''}" onclick="useTpl(${i})">${k}</button>`).join('')}</div>
         <div class="chat-input-row">
@@ -683,13 +746,17 @@ const Cupid = (() => {
     const current = () => chats.find(c => c.id === openId);
     function act(name, arg) { const ch = current(); if (!ch) return; arg === undefined ? Cupid[name](ch, onChange) : Cupid[name](ch, arg, onChange); }
     function useTpl(i) { const t = Cupid.templates(current())[i]; const el = document.getElementById('room-input'); el.value = t[1]; el.focus(); }
-    function sendRoom() {
+    let sending = false;
+    async function sendRoom() {
       const el = document.getElementById('room-input'), v = el.value.trim();
-      if (!v) return;
+      if (!v || sending) return;
       el.value = '';   // 보낸 글은 입력창에서 지운다 (다시 그릴 때 입력창 내용을 유지하므로 먼저 비운다)
-      if (Cupid.send(current(), v, onChange) === 'blocked') {
-        showToast('연락처는 보낼 수 없어요');
-        const again = document.getElementById('room-input'); if (again) again.value = v;   // 막힌 글은 고칠 수 있게 되돌린다
+      sending = true;
+      let res;
+      try { res = await Cupid.send(current(), v, onChange); } finally { sending = false; }
+      if (res === 'blocked' || res === 'failed') {
+        if (res === 'blocked') showToast('연락처는 보낼 수 없어요');
+        const again = document.getElementById('room-input'); if (again && !again.value) again.value = v;   // 막히거나 실패한 글은 고칠 수 있게 되돌린다
         return;
       }
       // 한글 입력 중(마지막 글자 조합 중)에 보내면 입력기가 비운 뒤에 글자를 다시 넣는 경우가 있어, 잠시 뒤 한 번 더 비운다
@@ -777,6 +844,11 @@ const Cupid = (() => {
         if (document.hidden) return;
         if (await Cupid.refresh()) { keepTyped = true; onChange(); keepTyped = false; }
       }, 20000);
+      // 열어 둔 채팅방은 5초마다 상대 크루의 새 메시지를 확인한다
+      setInterval(async () => {
+        if (document.hidden || !openId) return;
+        if (await Cupid.pollRoom(current())) { keepTyped = true; renderPage(); keepTyped = false; }
+      }, 5000);
     } else {
       Cupid.seedIncoming();
       Cupid.syncFriends();
