@@ -20,8 +20,8 @@
     mountShell('likes', { soft: true, mascot: true });
 
     // ===== 찜 리스트 (화살 쏜 리스트) =====
-    // [찜 목록] 내 지인별 폴더 → 폴더 안에서 화살 쏘기 / [쏜 화살] 내가 쏜 화살과 진행 상태
-    // [받은 화살] (크루 로그인 상태) 다른 크루가 내 지인에게 쏜 화살 → 내가 확인(OK/거절)하면 두 당사자에게 수락 링크가 가요
+    // [찜 목록] 내 지인별 폴더 → 폴더 안에서 화살 쏘기 / [쏜 화살] 내가 쏜 화살과 진행 상태 (서버 화살은 그 화살의 채팅방으로)
+    // [받은 화살] (크루 로그인 상태) 다른 크루가 내 지인에게 쏜 화살 내역. 수락·거절은 그 화살의 채팅방(chat.html?id=화살id, serina.de)에서 해요
     const params = new URLSearchParams(location.search);
     let segment = ['sent', 'received'].includes(params.get('tab')) ? params.get('tab') : 'likes';
     let likesSync = '';   // '' | 'loading' | 'error'
@@ -111,10 +111,11 @@
             <div style="font-size:12.5px; color:var(--muted);">${ARROW_DESC[a.status]}</div>
             ${isFromDeleted(a) ? `<div style="font-size:12.5px; margin-top:4px;">지인을 삭제해서 상대방은 이 프로필을 더 이상 볼 수 없어요.</div>` : ''}
             ${a.status === 'WAITING' && a.expiresAt ? `<div style="font-size:13.5px; color:var(--muted);">응답 기한 ${new Date(a.expiresAt).toLocaleDateString('ko-KR')}</div>` : ''}
-            ${a.server ? '' : `
             <div class="card-actions" style="margin-top:10px;">
-              <button class="btn btn-sm" onclick="location.href='invite.html?arrow=${a.id}'">소개 진행 시뮬레이션 &gt;</button>
-            </div>`}
+              ${a.server
+                ? `<button class="btn btn-sm" onclick="location.href='chat.html?id=${encodeURIComponent(a.id)}'">채팅방 보기 &gt;</button>`
+                : `<button class="btn btn-sm" onclick="location.href='invite.html?arrow=${a.id}'">소개 진행 시뮬레이션 &gt;</button>`}
+            </div>
           </div>`).join('')}`).join('');
     }
 
@@ -138,27 +139,14 @@
             </div>
             ${a.fromDeleted ? '' : `<div class="card-sub">${escHtml(line)}${a.fromCrew ? ` · [${escHtml(a.fromCrew)}]` : ''}</div>`}
             <div class="quote-box">${escHtml(a.memo)}</div>
-            ${a.status === 'CUPID_REVIEW' && !a.fromDeleted ? `
-              <div style="font-size:13.5px; color:var(--muted);">OK하면 ${escHtml(firstName(a.toName))}님과 상대 지인에게 소개 의사를 묻는 링크가 가요. 거절하면 주선자끼리만 알아요.</div>
-              <div class="card-actions" style="margin-top:10px;">
-                <button class="btn btn-sm" onclick="review('${a.id}', false)">거절</button>
-                <button class="btn btn-dark btn-sm" onclick="review('${a.id}', true)">OK, 지인에게 물어볼게요</button>
-              </div>`
-            : `<div style="font-size:13.5px; color:var(--muted);">${a.status === 'CUPID_DECLINED' ? '거절했어요. 당사자에게는 알리지 않아요.' : ARROW_DESC[a.status] || ''}</div>
-               ${a.status === 'WAITING' && a.expiresAt ? `<div style="font-size:13.5px; color:var(--muted);">응답 기한 ${new Date(a.expiresAt).toLocaleDateString('ko-KR')}</div>` : ''}`}
+            <div style="font-size:13.5px; color:var(--muted);">${a.status === 'CUPID_REVIEW' ? '채팅방에서 수락하거나 거절할 수 있어요.' : a.status === 'CUPID_DECLINED' ? '거절했어요. 당사자에게는 알리지 않아요.' : ARROW_DESC[a.status] || ''}</div>
+            ${a.status === 'WAITING' && a.expiresAt ? `<div style="font-size:13.5px; color:var(--muted);">응답 기한 ${new Date(a.expiresAt).toLocaleDateString('ko-KR')}</div>` : ''}
+            ${a.fromDeleted ? '' : `
+            <div class="card-actions" style="margin-top:10px;">
+              <button class="btn ${a.status === 'CUPID_REVIEW' ? 'btn-dark' : ''} btn-sm" onclick="location.href='chat.html?id=${encodeURIComponent(a.id)}'">채팅방에서 ${a.status === 'CUPID_REVIEW' ? '수락 · 거절하기' : '보기'} &gt;</button>
+            </div>`}
           </div>`;
       }).join('');
-    }
-
-    async function review(id, ok) {
-      if (!confirm(ok ? '지인에게 소개 의사를 물어볼까요?\n두 당사자에게 수락 링크가 가요.' : '이 화살을 거절할까요?\n당사자에게는 알리지 않아요.')) return;
-      try {
-        await reviewReceived(id, ok);
-        showToast(ok ? '두 당사자에게 수락 링크를 보냈어요' : '거절했어요');
-      } catch (e) {
-        showToast(e.message && e.message.length <= 40 ? e.message : '처리하지 못했어요');
-      }
-      renderPage();
     }
 
     // 크루 로그인 상태면 서버에서 찜 · 화살을 받아 온다 (card.js syncServerData)

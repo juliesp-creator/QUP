@@ -150,14 +150,6 @@ async function refreshArrows() {
   return changed;
 }
 
-// 받은 화살 확인 (상대 크루가 보낸 화살을 내 지인에게 넘길지). OK면 두 당사자에게 수락 링크가 간다.
-async function reviewReceived(id, ok) {
-  const updated = await QupApi.reviewArrow(id, ok);
-  const i = receivedArrows.findIndex((a) => a.id === String(id));
-  if (i >= 0 && updated) receivedArrows[i] = fromServerReceived(updated);
-  saveReceived();
-}
-
 // 내 지인을 삭제하면(my.html) 그 지인이 쏜 화살은 '삭제된 지인'으로 남긴다.
 // 이름 같은 개인정보는 지우고, 받은 쪽에서는 프로필을 더 이상 볼 수 없다.
 const DELETED_FRIEND = '삭제된 지인';
