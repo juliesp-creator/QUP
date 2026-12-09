@@ -7,6 +7,10 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
   <link rel="stylesheet" href="shared.css" />
+  <style>
+    /* 내 지인 카드의 대표 사진 (실제 사진이라 픽셀 렌더링을 쓰지 않는다) */
+    .pixel-avatar.my-photo { width: 76px; height: 95px; background: var(--sub) center / cover no-repeat; font-family: var(--font-pixel); font-size: 22px; color: var(--muted); }
+  </style>
 </head>
 <body>
   <!-- 담당: ley.im · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
@@ -18,25 +22,67 @@
 
     // ===== 내 지인 관리 (내 화살통) =====
     // 리스트: 등록한 지인별 카드 & 상태 뱃지 (탐색 중 / 화살 도착 / 주선자 조율 중 / 소개 성사)
-    // [+ 새 지인 등록하기] → friend-form.js (기본 정보 + 사진 + 보증 한줄평 + 이상형 키워드)
+    // [+ 새 지인 등록하기] → friend-form.js (필수 정보 + 사진 1~3장 & AI 사진 추천 + 주선자 한마디 + 선택 정보)
+    // 카드: 대표 사진(photos[0]) · 나이/키/거주지 · 직업/학교 · 한마디 · 이상형 · 취미 태그 · 수정/삭제
+    function deleteFriend(id) {
+      const m = myFriends.find(x => x.id === id);
+      if (!m || !confirm(`${m.name} 님의 프로필을 삭제할까요?\n삭제하면 되돌릴 수 없어요.`)) return;
+      myFriends = myFriends.filter(x => x.id !== id);
+      saveState('qup_bw_my_friends', myFriends);
+      showToast('지인 프로필을 삭제했어요');
+      rerender();
+    }
+
+    function friendCard(m) {
+      const e = ffEsc;
+      const photo = m.photos && m.photos[0];
+      const line1 = m.age ? [`${m.age}세`, m.gender, m.height ? `${m.height}cm` : '', m.residence].filter(Boolean).join(' · ') : m.meta;
+      const line2 = [m.job, m.school].filter(Boolean).join(' · ');
+      const extra = [
+        m.drinking && m.drinking !== '비공개' ? `음주 ${m.drinking}` : '',
+        m.smoking && m.smoking !== '비공개' ? m.smoking : '',
+        m.religion && m.religion !== '비공개' ? m.religion : ''
+      ].filter(Boolean);
+      return `
+        <div class="pixel-card">
+          <div class="card-top">
+            <div class="pixel-avatar my-photo" ${photo ? `style="background-image:url('${photo}')"` : ''}>
+              ${photo ? '' : `<span>${e(m.name).slice(0, 1)}</span>`}
+              ${m.photos && m.photos.length > 1 ? `<span class="avatar-tag">${m.photos.length}장</span>` : ''}
+            </div>
+            <div class="card-meta">
+              <div class="badge-row">${statusBadge(m.status)}</div>
+              <h3 class="card-title">${e(m.name)}</h3>
+              <div class="card-sub">${e(line1)}</div>
+              ${line2 ? `<div class="card-sub">${e(line2)}</div>` : ''}
+            </div>
+          </div>
+          <div class="quote-box" style="margin-bottom:${m.idealType || m.ideal ? '6px' : '0'};">${e(m.comment || m.quote)}</div>
+          ${m.idealType || m.ideal ? `<div class="card-sub">이상형 · ${e(m.idealType || m.ideal)}</div>` : ''}
+          ${(m.hobbies && m.hobbies.length) || extra.length
+            ? `<div class="tags-row" style="margin:8px 0 0;">${(m.hobbies || []).map(h => `<span class="tag">#${e(h)}</span>`).join('')}${extra.map(x => `<span class="tag">${e(x)}</span>`).join('')}</div>` : ''}
+          <div class="card-actions" style="margin-top:12px;">
+            ${m.status === '주선자 조율 중' || m.status === '화살 도착'
+              ? `<button class="btn btn-sm" onclick="location.href='chat.html'">주선자 채팅 가기</button>` : ''}
+            <span style="flex:1;"></span>
+            <button class="btn btn-sm" onclick="openAddFriendSheet('${m.id}')">수정</button>
+            <button class="btn btn-sm" onclick="deleteFriend('${m.id}')">삭제</button>
+          </div>
+        </div>`;
+    }
+
     function renderPage() {
       document.getElementById('app-main').innerHTML = `
         <div class="section-head">
-          <h2 class="section-title">내 지인</h2>
+          <h2 class="section-title">내 지인 ${myFriends.length}</h2>
           <button class="btn btn-dark btn-sm" onclick="openAddFriendSheet()">+ 새 지인 등록하기</button>
         </div>
-        ${myFriends.map(m => `
-          <div class="pixel-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-              <span style="font-family:var(--font-pixel); font-size:15px; font-weight:700;">${m.name}</span>
-              ${statusBadge(m.status)}
-            </div>
-            <div class="card-sub">${m.meta} · ${m.job}</div>
-            <div class="quote-box" style="margin-bottom:${m.ideal ? '6px' : '0'};">${m.quote}</div>
-            ${m.ideal ? `<div class="card-sub">이상형 · ${m.ideal}</div>` : ''}
-            ${m.status === '주선자 조율 중' || m.status === '화살 도착'
-              ? `<div style="margin-top:10px;"><button class="btn btn-sm" onclick="location.href='chat.html'">주선자 채팅 가기</button></div>` : ''}
-          </div>`).join('')}
+        ${myFriends.length ? myFriends.map(friendCard).join('') : `
+          <div class="empty-state">
+            <div class="card-title">아직 등록한 지인이 없어요</div>
+            <div class="card-sub" style="margin:4px 0 12px;">소개해 주고 싶은 지인을 등록해 보세요.</div>
+            <button class="btn btn-dark btn-sm" onclick="openAddFriendSheet()">+ 새 지인 등록하기</button>
+          </div>`}
 
         <div class="section-head"><h2 class="section-title">내 주선자 레벨</h2></div>
         <div class="lv-card">
