@@ -93,9 +93,10 @@
 
     function profileCard() {
       const e = ffEsc;
-      const u = QupApi.loggedIn ? (QupApi.user || {}) : null;
+      const demo = localStorage.getItem('qup_demo') === '1';   // 시연 모드: 가상의 크루 주선자로 보여 준다
+      const u = QupApi.loggedIn ? (QupApi.user || {}) : (demo ? { name: '민지 주선자', company: '카카오모빌리티', team: '카카오모빌리티', demo: true } : null);
       const local = QUP_API_IS_LOCAL ? '<span class="pixel-badge gray">로컬 서버</span>' : '';
-      const state = !u ? '로그인하면 지인 프로필이 서버에 저장돼서 다른 기기 · 다른 크루도 볼 수 있어요.'
+      const state = u && u.demo ? '내 지인을 등록하면 다른 크루들이 화살을 쏠 수 있어요.' : !u ? '로그인하면 지인 프로필이 서버에 저장돼서 다른 기기 · 다른 크루도 볼 수 있어요.'
         : syncState === 'loading' ? '서버에서 불러오는 중...'
         : syncState === 'error' ? '서버에 연결하지 못했어요. 사내망에서는 막혀 있어요.'
         : '지인 프로필이 서버에 저장돼요';
@@ -118,7 +119,7 @@
           <div class="card-sub" style="margin-top:10px;">${state}</div>
           <div class="card-actions" style="margin-top:10px;">
             <span style="flex:1;"></span>
-            ${!u ? '<button class="btn btn-dark btn-sm" onclick="openAuthSheet(syncFromServer)">로그인 · 가입</button>'
+            ${u && u.demo ? '' : !u ? '<button class="btn btn-dark btn-sm" onclick="openAuthSheet(syncFromServer)">로그인 · 가입</button>'
               : `${syncState === 'error' ? '<button class="btn btn-sm" onclick="syncFromServer()">다시 시도</button>' : ''}<button class="btn btn-sm" onclick="openMyInfoSheet()">내 정보</button><button class="btn btn-sm" onclick="logoutCrew()">로그아웃</button>`}
           </div>
         </div>`;
