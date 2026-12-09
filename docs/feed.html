@@ -12,6 +12,7 @@
   <!-- 담당: millie.on · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
+  <script src="match.js"></script>
   <script src="card.js"></script>
   <script src="arrow.js"></script>
   <script>
@@ -29,12 +30,15 @@
       return `${decade}대 ${age % 10 >= 7 ? '후반' : '초-중'}`;
     }
 
+    // 필드는 profileOf()로 감싸서 읽는다 (PROMPT.md 5번).
+    // 활동 지역은 거주지(residence, 구/동)를 권역으로 묶은 값(region: '판교·분당', '서울')으로 거른다.
+    // 키워드는 매력 태그(tags). 매력 태그는 주선자 한줄평에서 AI가 추출할 예정이고, 지금은 data.js 값을 쓴다.
+    const P = (c) => profileOf(c);
     const FILTERS = [
-      { key: 'gender', label: '성별', options: () => ['여성', '남성'], match: (c, v) => c.gender === v },
-      { key: 'ageGroup', label: '나이대', options: () => AGE_GROUPS, match: (c, v) => ageGroup(c.age) === v },
-      { key: 'region', label: '활동 지역', options: () => [...new Set(INITIAL_CANDIDATES.map((c) => c.region))], match: (c, v) => c.region === v },
-      // 매력 태그는 주선자 한줄평에서 AI가 추출할 예정. 지금은 data.js의 tags를 그대로 쓴다.
-      { key: 'keyword', label: '키워드', options: () => [...new Set(INITIAL_CANDIDATES.flatMap((c) => c.tags))], match: (c, v) => c.tags.includes(v) },
+      { key: 'gender', label: '성별', options: () => ['여성', '남성'], match: (c, v) => P(c).gender === v },
+      { key: 'ageGroup', label: '나이대', options: () => AGE_GROUPS, match: (c, v) => ageGroup(P(c).age) === v },
+      { key: 'region', label: '활동 지역', options: () => [...new Set(INITIAL_CANDIDATES.map((c) => P(c).region).filter(Boolean))], match: (c, v) => P(c).region === v },
+      { key: 'keyword', label: '키워드', options: () => [...new Set(INITIAL_CANDIDATES.flatMap((c) => P(c).tags))], match: (c, v) => P(c).tags.includes(v) },
     ];
     let filters = loadState('qup_millie_feed_filters', {});
 

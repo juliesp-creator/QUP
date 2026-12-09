@@ -18,11 +18,46 @@ const MEMO_MAX = 100;
 let arrows = loadState('qup_millie_arrows', []);
 function saveArrows() { saveState('qup_millie_arrows', arrows); }
 
+// 내 지인을 삭제하면(my.html) 그 지인이 쏜 화살은 '삭제된 지인'으로 남긴다.
+// 이름 같은 개인정보는 지우고, 받은 쪽에서는 프로필을 더 이상 볼 수 없다.
+const DELETED_FRIEND = '삭제된 지인';
+const isFromDeleted = (a) => !!a.fromDeleted;
+(function markDeletedFriends() {
+  let changed = false;
+  arrows.forEach((a) => {
+    if (!a.fromDeleted && !myFriends.some((m) => m.id === a.fromId)) {
+      a.fromDeleted = true;
+      a.fromName = null;
+      changed = true;
+    }
+  });
+  if (changed) saveArrows();
+})();
+const arrowFromName = (a) => (isFromDeleted(a) ? DELETED_FRIEND : a.fromName);
+
 function escHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
-const isBlocked = (friendId, candidateId) => arrows.some((a) => a.fromId === friendId && a.toId === candidateId);
+// 이미 주고받은 조합(결과와 상관없이 다시 쏠 수 없음):
+//   1) 내가 쏜 화살  2) 내 지인에게 도착한 화살(data.js INCOMING_ARROWS)  3) 주선자 채팅방이 열린 조합(chat.html)
+// 받은 화살·채팅방은 id 없이 이름만 있어서 '(가명)'을 뺀 이름으로 맞춘다.
+const baseName = (n) => String(n || '').replace(/\s*\(.*\)\s*$/, '').trim();
+function takenPairs() {
+  const set = new Set();
+  (typeof INCOMING_ARROWS !== 'undefined' ? INCOMING_ARROWS : [])
+    .forEach((a) => set.add(`${baseName(a.forFriend)}|${baseName(a.candidate)}`));
+  (typeof chats !== 'undefined' ? chats : []).forEach((ch) => {
+    const [f, c] = String(ch.pairLabel || '').split('↔').map(baseName);
+    if (f && c) set.add(`${f}|${c}`);
+  });
+  return set;
+}
+function isBlocked(friendId, candidateId) {
+  if (arrows.some((a) => a.fromId === friendId && a.toId === candidateId)) return true;
+  const m = myFriends.find((x) => x.id === friendId), c = INITIAL_CANDIDATES.find((x) => x.id === candidateId);
+  return !!(m && c && takenPairs().has(`${baseName(m.name)}|${baseName(c.name)}`));
+}
 
 // 주선자 화면 표기 (거절·미응답은 모두 '미성사'로만)
 const ARROW_LABEL = {
@@ -40,7 +75,7 @@ const ARROW_DESC = {
 
 // 상태 뱃지: data.js의 status와 내가 쏜 화살 중 더 앞선 단계 (STATUSES 순서)
 function candidateStatus(c) {
-  const mine = arrows.filter((a) => a.toId === c.id);
+  const mine = arrows.filter((a) => a.toId === c.id && (!isFromDeleted(a) || a.status === 'MATCHED'));
   let fromArrows = '탐색 중';
   if (mine.some((a) => a.status === 'MATCHED')) fromArrows = '소개 성사';
   else if (mine.some((a) => a.status === 'WAITING')) fromArrows = '주선자 조율 중';

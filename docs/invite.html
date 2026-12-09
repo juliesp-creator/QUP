@@ -10,17 +10,22 @@
   <link rel="stylesheet" href="shared.css" />
   <style>
     /* 이 화면 전용 (공통 토큰만 사용) */
-    .sim { border: 1.5px dashed var(--line); background: var(--surface); padding: 12px 14px; margin-bottom: 18px; }
+    .sim { border: 2px dashed var(--line); border-radius: var(--radius-lcd); background: var(--surface); padding: 12px 14px; margin-bottom: 18px; }
     .sim-row { margin-top: 10px; }
     .sim-row .field-label { margin: 0 0 5px; }
     .sim .filter-row { padding-bottom: 0; flex-wrap: wrap; }
-    .phone { border: 2px solid var(--line); background: var(--surface); padding: 18px 16px; }
-    .photo-box { aspect-ratio: 4 / 3; background: var(--sub); border: 1.5px solid var(--soft-line); display: flex; align-items: center; justify-content: center;
-                 font-family: var(--font-pixel); font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-    .notice { text-align: center; padding: 28px 12px; background: var(--bg); border: 1.5px solid var(--soft-line); }
+    .phone { border: 2.5px solid var(--line); border-radius: var(--radius-lcd); box-shadow: inset 2px 4px 0 rgba(0,0,0,0.13); background: var(--surface); padding: 18px 16px; }
+    .photo-box { aspect-ratio: 4 / 3; background: var(--sub); border: 2px solid var(--line); border-radius: var(--radius); display: flex; align-items: center; justify-content: center;
+                 font-family: var(--font-pixel); font-size: 12px; color: var(--muted); margin-bottom: 12px; overflow: hidden; }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: auto; }
+    .notice { text-align: center; padding: 28px 12px; background: var(--sub); border: 2px solid var(--soft-line); border-radius: var(--radius); }
     .notice h3 { font-family: var(--font-pixel); font-size: 16px; margin: 0 0 6px; }
     .notice p { margin: 0; color: var(--muted); font-size: 13px; }
-    .contact-box { border: 2px solid var(--line); padding: 14px; margin-top: 12px; }
+    .contact-box { border: 2.5px solid var(--line); border-radius: var(--radius-lcd); padding: 14px; margin-top: 12px; }
+    .photo-thumbs { display: flex; gap: 6px; margin: -4px 0 12px; }
+    .photo-thumb { width: 56px; height: 56px; padding: 0; border: 2px solid var(--soft-line); border-radius: var(--radius); overflow: hidden; background: var(--sub); cursor: pointer; }
+    .photo-thumb.on { border-color: var(--accent); }
+    .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: auto; }
     .contact-number { font-family: var(--font-pixel); font-size: 20px; margin: 4px 0 12px; letter-spacing: 0.02em; }
     .deadline { text-align: center; font-size: 12px; color: var(--muted); margin: 10px 0; }
   </style>
@@ -58,16 +63,11 @@
     //   상대 프로필 확인 → 좋아요/다음에요 → 둘 다 응답하면 결과 → 성사면 여성의 연락처를 남성에게 전달
     // 프로토타입이라 백엔드 대신 위쪽 "시뮬레이션" 패널로 상대 주선자·상대 당사자의 행동을 흉내 내요.
 
-    // 내 지인 정보: shared.js의 myFriends는 meta가 "29세 · 여성 · 서울 송파" 형태라 나눠서 쓴다
-    function friendProfile(m) {
-      const [ageText = '', gender = '', region = ''] = String(m.meta || '').split('·').map((s) => s.trim());
-      return { id: m.id, name: m.name, age: parseInt(ageText, 10) || null, gender, region, job: m.job, quote: m.quote };
-    }
 
     const params = new URLSearchParams(location.search);
     const SAMPLE_ID = 'sample';
     let arrowId = params.get('arrow') || (arrows[0] && arrows[0].id) || SAMPLE_ID;
-    let viewer = 'from'; // from = 내 지인(A), to = 크루 픽(B)
+    let viewer = 'from'; // from = 내 지인(A), to = 크루 보증 프로필(B)
     let pendingDecision = null;
 
     // 쏜 화살이 없으면 체험용 샘플(저장하지 않음)
@@ -80,19 +80,22 @@
     const current = () => arrows.find((a) => a.id === arrowId) || sampleArrow;
     const persist = () => { if (current() !== sampleArrow) saveArrows(); };
 
-    // 당사자 두 사람의 프로필
+    // 당사자 두 사람의 프로필 — profileOf()로 감싸서 기준 이름(residence, comment, photos, voucher)으로 읽는다
     function partyOf(side) {
       const a = current();
       if (side === 'to') {
-        const c = INITIAL_CANDIDATES.find((x) => x.id === a.toId) || {};
-        return { name: c.name || a.toName, age: c.age, gender: c.gender, region: c.region, job: c.job, quote: c.quote,
-                 tags: c.tags || [], crew: c.crew || a.toCrew, relation: relationOf(c), contact: '010-0000-0002' };
+        const c = profileOf(INITIAL_CANDIDATES.find((x) => x.id === a.toId) || { name: a.toName, crew: a.toCrew });
+        return { ...c, tags: c.tags, relation: relationOf(c), contact: '010-0000-0002' };
       }
+      // 삭제된 지인은 이름·프로필을 내보내지 않는다
+      if (isFromDeleted(a)) return { ...profileOf({ name: DELETED_FRIEND }), tags: [], relation: '', deleted: true };
       const m = myFriends.find((x) => x.id === a.fromId);
-      const p = m ? friendProfile(m) : { name: a.fromName };
-      return { ...p, tags: [], crew: '내 크루 보증', relation: '', contact: '010-0000-0001' };
+      const p = profileOf(m || { name: a.fromName });
+      // 내 지인은 매력 태그 대신 취미를 보여 준다. 관계는 ley.im 등록 폼의 값(relation)
+      return { ...p, tags: p.hobbies, relation: p.relation || '', contact: '010-0000-0001' };
     }
     const other = (side) => (side === 'from' ? 'to' : 'from');
+    const dispName = (n) => (n === DELETED_FRIEND ? n : firstName(n));
 
     // 연락처는 여성 → 남성으로 전달 (남성이 받아요). 성별이 같으면 화살을 받은 쪽(B)이 받아요.
     function receivesContact(side) {
@@ -172,10 +175,10 @@
             <div class="sim-row">
               <span class="field-label">화살</span>
               <select class="input" onchange="arrowId = this.value; renderPage();">
-                ${arrows.map((x) => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${escHtml(firstName(x.fromName))} &gt; ${escHtml(firstName(x.toName))} (${ARROW_LABEL[x.status]})</option>`).join('')}
+                ${arrows.map((x) => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${escHtml(dispName(arrowFromName(x)))} &gt; ${escHtml(dispName(x.toName))} (${ARROW_LABEL[x.status]})</option>`).join('')}
               </select>
             </div>` : `
-            <div class="sim-row" style="font-size:12.5px;">${a === sampleArrow ? '체험용 샘플 · ' : ''}<strong>${escHtml(firstName(A.name))}</strong> &gt; <strong>${escHtml(firstName(B.name))}</strong> · 메모 "${escHtml(a.memo)}"</div>`}
+            <div class="sim-row" style="font-size:12.5px;">${a === sampleArrow ? '체험용 샘플 · ' : ''}<strong>${escHtml(dispName(A.name))}</strong> &gt; <strong>${escHtml(dispName(B.name))}</strong> · 메모 "${escHtml(a.memo)}"</div>`}
 
           <div class="sim-row">
             <span class="field-label">1. 상대 주선자 확인</span>
@@ -187,12 +190,12 @@
           <div class="sim-row">
             <span class="field-label">2. 보는 사람</span>
             <div class="filter-row">
-              ${chip(viewer === 'from', `A ${escHtml(firstName(A.name))} (내 지인)`, "viewer='from'; renderPage();")}
-              ${chip(viewer === 'to', `B ${escHtml(firstName(B.name))} (크루 픽)`, "viewer='to'; renderPage();")}
+              ${chip(viewer === 'from', `A ${escHtml(dispName(A.name))} (내 지인)`, "viewer='from'; renderPage();")}
+              ${chip(viewer === 'to', `B ${escHtml(dispName(B.name))} (크루 보증 프로필)`, "viewer='to'; renderPage();")}
             </div>
           </div>
           <div class="sim-row">
-            <span class="field-label">3. 상대 당사자(${escHtml(firstName(partyOf(other(viewer)).name))})의 응답</span>
+            <span class="field-label">3. 상대 당사자(${escHtml(dispName(partyOf(other(viewer)).name))})의 응답</span>
             <div class="filter-row">
               ${chip(!otherResp, '미응답', "setOtherResponse(null)", a.status !== 'WAITING')}
               ${chip(otherResp === 'ACCEPT', '수락', "setOtherResponse('ACCEPT')", a.status !== 'WAITING')}
@@ -204,16 +207,34 @@
         </section>`;
     }
 
-    function profileHtml(p, matched) {
+    // 사진을 누르면 큰 사진이 바뀐다 (프로필 상세에는 전체 사진을 보여 준다: PROMPT.md 5번)
+    function showPhoto(i) {
+      const main = document.getElementById('photo-main');
+      const thumbs = [...document.querySelectorAll('.photo-thumb')];
+      if (!main || !thumbs[i]) return;
+      main.src = thumbs[i].dataset.src;
+      thumbs.forEach((t, k) => t.classList.toggle('on', k === i));
+    }
+
+    function profileHtml(p) {
+      const photos = (p.photos || []).filter(Boolean);
+      const v = p.voucher || {};
+      const voucher = [v.team, v.name].filter(Boolean).join(' ');
       return `
-        <div class="photo-box">${matched ? '사진 공개 (매칭 성사)' : '사진은 매칭 후 공개'}</div>
+        ${photos.length
+          ? `<div class="photo-box"><img id="photo-main" src="${escHtml(photos[0])}" alt="${escHtml(dispName(p.name))}님 사진" /></div>
+             ${photos.length > 1 ? `<div class="photo-thumbs">${photos.map((src, i) => `
+               <button type="button" class="photo-thumb ${i === 0 ? 'on' : ''}" data-src="${escHtml(src)}" onclick="showPhoto(${i})" aria-label="사진 ${i + 1} 보기">
+                 <img src="${escHtml(src)}" alt="" />
+               </button>`).join('')}</div>` : ''}`
+          : `<div class="photo-box">등록된 사진이 없어요</div>`}
         <h3 class="card-title">${escHtml(p.name)}${p.age ? ` · ${p.age}세` : ''}</h3>
-        <div class="card-sub">${[p.job, p.region].filter(Boolean).map(escHtml).join(' · ')}</div>
+        <div class="card-sub">${[p.job, p.residence].filter(Boolean).map(escHtml).join(' · ')}</div>
         <div class="badge-row" style="margin-top:8px;">
-          <span class="pixel-badge gray">[${escHtml(p.crew)}]</span>
+          ${voucher ? `<span class="pixel-badge gray">[${escHtml(voucher)} 크루 보증]</span>` : ''}
           ${p.relation ? `<span class="pixel-badge">주선자의 ${escHtml(p.relation)}</span>` : ''}
         </div>
-        ${p.quote ? `<div class="quote-box">${escHtml(p.quote)}</div>` : ''}
+        ${p.comment ? `<div class="quote-box">${escHtml(p.comment)}</div>` : ''}
         ${p.tags.length ? `<div class="tags-row">${p.tags.map((t) => `<span class="tag">#${escHtml(t)}</span>`).join('')}</div>` : ''}`;
     }
 
@@ -227,15 +248,20 @@
       const myResp = a.responses[viewer];
       let body;
 
-      if (a.status === 'CUPID_REVIEW') {
+      if (isFromDeleted(a)) {
+        // 주선자가 지인을 삭제한 소개: 받은 쪽은 프로필·연락처를 더 이상 볼 수 없고 응답도 할 수 없어요
+        body = viewer === 'to'
+          ? notice('더 이상 볼 수 없는 소개예요', '상대방의 프로필이 삭제되어 열람할 수 없어요.')
+          : notice('삭제된 지인이에요', '주선자가 이 지인을 삭제해서 소개 화면을 열 수 없어요.');
+      } else if (a.status === 'CUPID_REVIEW') {
         body = notice('아직 알림톡이 가지 않았어요', '상대 주선자가 OK하면 두 분께 알림톡이 가요.');
       } else if (a.status === 'CUPID_DECLINED') {
         body = notice('당사자에게는 아무것도 가지 않아요', '주선자 단계에서 거절된 소개는 주선자끼리만 알아요.');
       } else if (a.status === 'WAITING' && !myResp) {
         body = `
-          <div class="section-title" style="margin-bottom:4px;">${escHtml(firstName(partner.name))}님을 소개받아 볼래요?</div>
+          <div class="section-title" style="margin-bottom:4px;">${escHtml(dispName(partner.name))}님을 소개받아 볼래요?</div>
           <div style="font-size:13px; color:var(--muted); margin-bottom:12px;">주선자들이 두 분이 잘 어울릴 것 같대요. 두 분 모두 좋다고 하면 여성분의 연락처를 남성분께 전달해 드려요.</div>
-          ${profileHtml(partner, false)}
+          ${profileHtml(partner)}
           ${a.expiresAt ? `<div class="deadline">${new Date(a.expiresAt).toLocaleDateString('ko-KR')}까지 응답해 주세요</div>` : ''}
           <div class="card-actions">
             <button class="btn" onclick="askResponse('REJECT')">다음에요</button>
@@ -247,9 +273,9 @@
       } else if (a.status === 'MATCHED') {
         if (receivesContact(viewer)) {
           body = `
-            ${notice(`${escHtml(firstName(partner.name))}님과 연결됐어요`, `${escHtml(firstName(partner.name))}님의 연락처를 전달받았어요. 먼저 연락해 보세요.`)}
+            ${notice(`${escHtml(dispName(partner.name))}님과 연결됐어요`, `${escHtml(dispName(partner.name))}님의 연락처를 전달받았어요. 먼저 연락해 보세요.`)}
             <div class="contact-box">
-              <div style="font-size:12px; color:var(--muted);">${escHtml(firstName(partner.name))}님 연락처 (샘플)</div>
+              <div style="font-size:12px; color:var(--muted);">${escHtml(dispName(partner.name))}님 연락처 (샘플)</div>
               <div class="contact-number">${escHtml(partner.contact)}</div>
               <div class="card-actions">
                 <a class="btn btn-dark" style="text-decoration:none;" href="tel:${partner.contact.replace(/[^0-9]/g, '')}">전화하기</a>
@@ -258,16 +284,16 @@
             </div>
             <div style="font-size:12px; color:var(--muted); text-align:center; margin-top:8px;">이 연락처는 이번 소개를 위해서만 전달됐어요. 다른 곳에 공유하지 말아 주세요.</div>`;
         } else {
-          body = notice(`${escHtml(firstName(partner.name))}님과 연결됐어요`, `${escHtml(firstName(partner.name))}님께 내 연락처를 전달했어요. 곧 연락이 올 거예요.`);
+          body = notice(`${escHtml(dispName(partner.name))}님과 연결됐어요`, `${escHtml(dispName(partner.name))}님께 내 연락처를 전달했어요. 곧 연락이 올 거예요.`);
         }
-        body += `<div style="margin-top:14px;">${profileHtml(partner, true)}</div>`;
+        body += `<div style="margin-top:14px;">${profileHtml(partner)}</div>`;
       } else {
         // 거절이든 미응답(기한 만료)이든 똑같이
         body = notice('이번 소개는 연결되지 않았어요.', '다음에 더 좋은 인연으로 찾아올게요.');
       }
 
       return `
-        <div class="section-head"><h2 class="section-title">당사자에게 보이는 화면</h2><span class="section-sub">${escHtml(firstName(me.name))} · 알림톡 웹뷰</span></div>
+        <div class="section-head"><h2 class="section-title">당사자에게 보이는 화면</h2><span class="section-sub">${escHtml(dispName(me.name))} · 알림톡 웹뷰</span></div>
         <div class="phone">${body}</div>`;
     }
 
@@ -277,7 +303,7 @@
         <div class="section-head"><h2 class="section-title">주선자에게 보이는 화면</h2></div>
         <div class="pixel-card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <span class="card-title" style="margin:0;">${escHtml(firstName(a.fromName))}님과 ${escHtml(firstName(a.toName))}님의 소개</span>
+            <span class="card-title" style="margin:0;">${escHtml(dispName(arrowFromName(a)))}님과 ${escHtml(dispName(a.toName))}님의 소개</span>
             <span class="pixel-badge ${a.status === 'MATCHED' ? 'dark' : 'gray'}">${ARROW_LABEL[a.status]}</span>
           </div>
           <div style="font-size:12.5px; color:var(--muted); margin-top:4px;">${ARROW_DESC[a.status]}</div>

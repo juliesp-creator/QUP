@@ -12,6 +12,7 @@
   <!-- 담당: millie.on · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
+  <script src="match.js"></script>
   <script src="card.js"></script>
   <script src="arrow.js"></script>
   <script>
@@ -88,9 +89,12 @@
           </div>`;
       }
       const groups = {};
-      arrows.forEach((a) => { (groups[a.fromId] = groups[a.fromId] || { name: a.fromName, list: [] }).list.push(a); });
+      arrows.forEach((a) => {
+        const key = isFromDeleted(a) ? '__deleted' : a.fromId; // 삭제된 지인의 화살은 한 묶음으로
+        (groups[key] = groups[key] || { name: arrowFromName(a), deleted: isFromDeleted(a), list: [] }).list.push(a);
+      });
       return Object.values(groups).map((g) => `
-        <div class="section-head"><h2 class="section-title">${escHtml(firstName(g.name))}의 화살</h2><span class="section-sub">${g.list.length}개</span></div>
+        <div class="section-head"><h2 class="section-title">${g.deleted ? DELETED_FRIEND : escHtml(firstName(g.name))}의 화살</h2><span class="section-sub">${g.list.length}개</span></div>
         ${g.list.map((a) => `
           <div class="pixel-card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -100,6 +104,7 @@
             <div class="card-sub">[${escHtml(a.toCrew)}]</div>
             <div class="quote-box">${escHtml(a.memo)}</div>
             <div style="font-size:12.5px; color:var(--muted);">${ARROW_DESC[a.status]}</div>
+            ${isFromDeleted(a) ? `<div style="font-size:12.5px; margin-top:4px;">지인을 삭제해서 상대방은 이 프로필을 더 이상 볼 수 없어요.</div>` : ''}
             ${a.status === 'WAITING' && a.expiresAt ? `<div style="font-size:12px; color:var(--muted);">응답 기한 ${new Date(a.expiresAt).toLocaleDateString('ko-KR')}</div>` : ''}
             <div class="card-actions" style="margin-top:10px;">
               <button class="btn btn-sm" onclick="location.href='invite.html?arrow=${a.id}'">소개 진행 시뮬레이션 &gt;</button>
