@@ -145,9 +145,9 @@ function ensureFriendSheet() {
         <textarea class="input" id="ff-intro" maxlength="${FF_INTRO_MAX}" rows="7" placeholder="예: 대학 때부터 8년째 알고 지낸 친구예요. 약속 시간을 칼같이 지키고, 웃음 코드가 잘 맞아서 같이 있으면 편해요. 주말엔 한강에서 러닝하고 요리하는 걸 좋아해요."></textarea>
         <div class="ff-err" data-ff-err="intro"></div>
 
-        <span class="field-label">지인 연락처 (휴대폰)</span>
+        <span class="field-label">지인 연락처 (휴대폰, 대시 없이 숫자만)</span>
         <div class="ff-hint">소개 의사 확인 알림톡을 보내고, 소개가 성사되면 상대에게 전하는 데 써요. 서버에만 저장되고 카드나 목록에는 보이지 않아요. 지인에게 먼저 동의를 받아 주세요.</div>
-        <input type="tel" class="input" id="ff-contact" maxlength="13" inputmode="numeric" autocomplete="off" placeholder="예: 010-1234-5678" />
+        <input type="tel" class="input" id="ff-contact" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="숫자만 입력 (예: 01012345678)" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11)" />
         <div class="ff-err" data-ff-err="contact"></div>
 
         <div class="ff-group">선택 정보</div>
@@ -195,7 +195,7 @@ function openAddFriendSheet(id) {
   val('job', m?.job);
   // 연락처는 서버가 내려 주지 않는다. 등록돼 있으면 비워 두고 '바꿀 때만 입력'으로 안내
   val('contact', '');
-  document.getElementById('ff-contact').placeholder = m?.hasContact ? '등록돼 있어요 (바꿀 때만 입력)' : '예: 010-1234-5678';
+  document.getElementById('ff-contact').placeholder = m?.hasContact ? '등록돼 있어요 (바꿀 때만 숫자로 입력)' : '숫자만 입력 (예: 01012345678)';
   const noAff = m?.affiliation === FF_NO_AFFILIATION;
   val('affiliation', noAff ? '' : m?.affiliation);
   document.getElementById('ff-noaff').checked = noAff;
@@ -543,7 +543,7 @@ async function submitNewFriend() {
   if (!ffChoice.relation) errors.relation = '이 지인과의 관계를 골라 주세요.';
   if (!v('intro')) errors.intro = '소개글을 적어 주세요.';
   const contact = v('contact').replace(/\D/g, '');
-  if (contact && !/^01[016789]\d{7,8}$/.test(contact)) errors.contact = '휴대폰 번호를 확인해 주세요. 예: 010-1234-5678';
+  if (contact && !/^01[016789]\d{7,8}$/.test(contact)) errors.contact = '휴대폰 번호를 숫자만 입력해 주세요. 예: 01012345678';
 
   document.querySelectorAll('[data-ff-err]').forEach((el) => { el.textContent = errors[el.dataset.ffErr] || ''; });
   const first = Object.keys(errors)[0];
