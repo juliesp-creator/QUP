@@ -75,6 +75,7 @@
   - 주선자 채팅 `docs/chat.html` (serina.de)
 - 각 화면은 `mountShell('탭id')`로 공통 틀을 붙이고 `renderPage()`에서 `#app-main` 내용만 그린다. 기존 파일을 그대로 참고한다. 홈은 `mountShell('home', { bell: true })`로 알림 아이콘을 켠다.
 - **내 담당 파일만 수정한다.** `shared.css`, `shared.js`, `data.js`, 이미지는 수정하지 않고 필요하면 julie.sp에게 요청한다.
+- 매칭 점수: `docs/match.js`의 `Match.bestScoreFor(후보, myFriends)`(0~100)와 `Match.scorePair(지인, 후보)`(`{ score, reasons }`)를 쓴다. 직접 점수를 계산하지 않는다. (홈 추천 조합이 이미 사용 중)
 - 공통으로 쓸 수 있는 함수: `statusBadge(status)`(상태 뱃지 4종: 탐색 중 / 화살 도착 / 주선자 조율 중 / 소개 성사), `showToast(msg)`, `toggleLike(id)`, `openArrowSheet(id)`, `rerender()`.
 - 화면 이동은 하단 탭 바 링크(`index.html`, `feed.html`, `likes.html`, `my.html`)와 `chat.html`(홈 알림 아이콘, 화살 쏜 뒤, 내 지인 카드의 '주선자 채팅 가기')를 쓴다.
 - 브랜치 `screen/<화면>-<이름>`에서 작업하고 Pull Request로 올린다. `main`에 직접 푸시하지 않는다.

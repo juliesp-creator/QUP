@@ -49,6 +49,14 @@
     .pair-person .ds { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
     .pair-mid { display: flex; align-items: center; justify-content: center; font-family: var(--font-pixel); font-size: 16px; }
     .pair-reasons { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0; }
+    .pair-break { display: none; margin: 0 0 12px; padding: 10px 12px; border: 2px dashed var(--soft-line); border-radius: 6px; }
+    .pair-break.open { display: block; }
+    .brk-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-family: var(--font-pixel); padding: 2px 0; }
+    .brk-row > span:first-child { width: 52px; }
+    .brk-row b { width: 38px; text-align: right; font-weight: 400; color: var(--muted); }
+    .brk-bar { flex: 1; display: flex; gap: 2px; }
+    .brk-bar i { flex: 1; height: 8px; border: 1.5px solid var(--soft-line); }
+    .brk-bar i.on { background: var(--text); border-color: var(--text); }
     .reason { font-size: 11.5px; padding: 2px 9px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--sub); }
 
     .notice-item { border: 2.5px solid var(--line); border-radius: var(--radius-lcd); background: var(--surface); box-shadow: inset 2px 4px 0 rgba(0,0,0,0.13); padding: 12px; margin-bottom: 10px; }
@@ -63,6 +71,7 @@
   <!-- 담당: julie.sp · 홈 화면. 이 파일만 수정하세요. -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
+  <script src="match.js"></script>
   <script src="arrow.js"></script>
   <script>
     mountShell('home', { bell: true });
@@ -70,13 +79,19 @@
     // ===== 홈 =====
     // 상단: Qup 로고 + 알림 아이콘(도착한 화살) / 요약 배너: 내 화살 현황 / 탐색 섹션 2개
 
-    // --- 추천 조합 (내 지인 ↔ 크루 픽). 다음 단계에서 match.js의 알고리즘 점수로 교체 ---
+    // --- 추천 조합 (내 지인 ↔ 크루 픽): match.js의 점수 알고리즘 ---
+    // 이미 채팅이 열린(화살 쏜) 조합은 빼고, 점수가 높은 순으로 2개.
     function getRecommendedPairs() {
-      return [
-        { friendId: 'm2', candId: 'c1', score: 92, reasons: ['같은 생활권 · 판교·분당', '나이 2살 차이', '비흡연 선호 일치'] },
-        { friendId: 'm1', candId: 'c4', score: 88, reasons: ['러닝·운동 취향 겹침', '나이 2살 차이', '대화형 성격 매칭'] }
-      ];
+      return Match.recommend(myFriends, INITIAL_CANDIDATES, { top: 2, excludePairs: Match.pairsFromChats(chats) });
     }
+    const PART_LABEL = { region: '생활권', age: '나이', hobby: '취미', ideal: '이상형', lifestyle: '생활습관', voucher: '보증' };
+    function breakdownHtml(p) {
+      return Object.keys(PART_LABEL).map(k => {
+        const max = Match.WEIGHTS[k], v = p.parts[k] || 0, on = Math.round(v / max * 10);
+        return `<div class="brk-row"><span>${PART_LABEL[k]}</span><span class="brk-bar">${'<i class="on"></i>'.repeat(on)}${'<i></i>'.repeat(10 - on)}</span><b>${v}/${max}</b></div>`;
+      }).join('');
+    }
+    function toggleBreak(id) { document.getElementById(id).classList.toggle('open'); }
 
     // --- 알림 (도착한 화살): shared.js의 onBellClick을 홈에서 덮어쓴다 ---
     function onBellClick() { openNotices(); }
@@ -208,6 +223,8 @@
                 </div>
               </div>
               <div class="pair-reasons">${p.reasons.map(r => `<span class="reason">${r}</span>`).join('')}</div>
+              <div class="link-btn" style="margin:-4px 0 10px;" onclick="toggleBreak('brk-${p.friendId}-${p.candId}')">점수 근거 보기 ▾</div>
+              <div class="pair-break" id="brk-${p.friendId}-${p.candId}">${breakdownHtml(p)}</div>
               <button class="btn btn-dark" style="width:100%;" onclick="shootPair('${f.id}','${c.id}')">이 조합으로 화살 쏘기</button>
             </div>`;
         }).join('')}`;
