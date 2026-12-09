@@ -10,7 +10,11 @@
   <style>
     /* 내 지인 카드의 대표 사진 (실제 사진이라 픽셀 렌더링을 쓰지 않는다) */
     .ai-sum { display: inline-block; margin-right: 6px; padding: 0 4px; font-family: var(--font-pixel); font-size: 10px; line-height: 15px; border: 1px solid var(--line); vertical-align: 1px; }
+    .my-lv-avatar { width: 64px; height: 64px; }
+    .lv-more { background: none; border: 0; padding: 0 2px; margin-left: 2px; font: inherit; font-size: 12.5px; cursor: pointer; }
     .pixel-avatar.my-photo { width: 76px; height: 95px; background: var(--sub) center / cover no-repeat; font-family: var(--font-pixel); font-size: 22px; color: var(--muted); }
+    /* soft.css의 'body.soft .pixel-avatar { background: ... }'가 cover를 덮어써서 큰 사진의 왼쪽 위만 보이던 문제 방지 */
+    .pixel-avatar.my-photo, body.soft .pixel-avatar.my-photo { background-size: cover; background-position: center; background-repeat: no-repeat; }
   </style>
 </head>
 <body>
@@ -68,36 +72,81 @@
       rerender();
     }
 
-    function accountCard() {
+    // ----- 내 프로필 카드: 계정 + 큐피드 등급 라벨 (상세는 시트) -----
+    const MY_LEVEL = { lv: 1, info: LEVELS[0], progress: 0, next: '다음 Lv.2까지 · 첫 매칭 성사 0 / 1' }; // 목업: 레벨 계산은 추후
+
+    function profileCard() {
       const e = ffEsc;
-      if (!QupApi.loggedIn) {
-        return `
-          <div class="pixel-card">
-            <div class="card-title">크루 로그인 ${QUP_API_IS_LOCAL ? '<span class="pixel-badge gray">로컬 서버</span>' : ''}</div>
-            <div class="card-sub" style="margin:2px 0 10px;">로그인하면 지인 프로필이 서버에 저장돼서 다른 기기와 다른 크루도 볼 수 있어요. 지금은 이 기기에만 저장되는 목업이에요.</div>
-            <button class="btn btn-dark btn-sm" onclick="openAuthSheet(syncFromServer)">로그인 · 가입</button>
-          </div>`;
-      }
-      const u = QupApi.user || {};
-      const state = syncState === 'loading' ? '서버에서 불러오는 중...'
+      const u = QupApi.loggedIn ? (QupApi.user || {}) : null;
+      const local = QUP_API_IS_LOCAL ? '<span class="pixel-badge gray">로컬 서버</span>' : '';
+      const state = !u ? '로그인하면 지인 프로필이 서버에 저장돼서 다른 기기 · 다른 크루도 볼 수 있어요.'
+        : syncState === 'loading' ? '서버에서 불러오는 중...'
         : syncState === 'error' ? '서버에 연결하지 못했어요. 사내망에서는 막혀 있어요.'
         : '지인 프로필이 서버에 저장돼요';
       return `
-        <div class="pixel-card" style="display:flex; align-items:center; gap:10px;">
-          <div style="flex:1; min-width:0;">
-            <div class="badge-row"><span class="pixel-badge dark">${e(u.team)} ${e(u.name)} 크루</span>${u.company && u.company !== u.team ? `<span class="pixel-badge gray">${e(u.company)}</span>` : ''}${QUP_API_IS_LOCAL ? '<span class="pixel-badge gray">로컬 서버</span>' : ''}</div>
-            <div class="card-sub">${state}</div>
+        <div class="pixel-card my-profile">
+          <div class="card-top">
+            <div class="pixel-avatar my-lv-avatar">
+              <img src="${AVATARS[MY_LEVEL.lv] || AVATARS[1]}" alt="Lv.${MY_LEVEL.lv} ${e(MY_LEVEL.info.name)}" />
+              <span class="avatar-tag">Lv.${MY_LEVEL.lv}</span>
+            </div>
+            <div class="card-meta">
+              <h3 class="card-title">${u ? e(u.name) : '게스트 주선자'}</h3>
+              <div class="card-sub">${u ? [u.company, u.team !== u.company ? u.team : ''].filter(Boolean).map(e).join(' · ') : '크루 로그인 전이에요'}</div>
+              <div class="badge-row" style="margin:6px 0 0; align-items:center;">
+                <span class="pixel-badge dark">Lv.${MY_LEVEL.lv} ${e(MY_LEVEL.info.name)}</span>${local}
+                <button type="button" class="link-btn lv-more" onclick="openLevelSheet()">등급 상세보기 ›</button>
+              </div>
+            </div>
           </div>
-          ${syncState === 'error' ? '<button class="btn btn-sm" onclick="syncFromServer()">다시 시도</button>' : ''}
-          <button class="btn btn-sm" onclick="logoutCrew()">로그아웃</button>
+          <div class="card-sub" style="margin-top:10px;">${state}</div>
+          <div class="card-actions" style="margin-top:10px;">
+            <span style="flex:1;"></span>
+            ${!u ? '<button class="btn btn-dark btn-sm" onclick="openAuthSheet(syncFromServer)">로그인 · 가입</button>'
+              : `${syncState === 'error' ? '<button class="btn btn-sm" onclick="syncFromServer()">다시 시도</button>' : ''}<button class="btn btn-sm" onclick="logoutCrew()">로그아웃</button>`}
+          </div>
         </div>`;
+    }
+
+    // ----- 큐피드 등급 상세 (시트) -----
+    function openLevelSheet() {
+      if (!document.getElementById('level-sheet')) {
+        document.body.insertAdjacentHTML('beforeend', `
+          <div class="sheet-backdrop" id="level-sheet" onclick="if(event.target===this) closeSheet('level-sheet')">
+            <div class="sheet">
+              <div class="sheet-title"><span>큐피드 등급</span><button class="close-btn" onclick="closeSheet('level-sheet')">X</button></div>
+              <div class="lv-card">
+                <div class="pixel-avatar"><img src="${AVATARS[MY_LEVEL.lv] || AVATARS[1]}" alt="Lv.${MY_LEVEL.lv}" /></div>
+                <div style="flex:1; min-width:0;">
+                  <div class="badge-row"><span class="pixel-badge dark">Lv.${MY_LEVEL.lv}</span></div>
+                  <div class="card-title">${MY_LEVEL.info.name}</div>
+                  <div class="lv-bar"><i style="width:${MY_LEVEL.progress}%"></i></div>
+                  <div class="lv-line">${MY_LEVEL.next}</div>
+                </div>
+              </div>
+              <div class="pixel-card" style="margin-top:12px; padding:4px 14px;">
+                ${LEVELS.map(l => `
+                  <div class="lv-row ${l.img ? '' : 'locked'}">
+                    <div class="lv-thumb">${l.img ? `<img src="${l.img}" alt="${l.lv}" />` : (l.lv === 'Hidden' ? '?' : l.lv.replace('Lv.', ''))}</div>
+                    <div style="flex:1; min-width:0;">
+                      <div class="lv-name">${l.lv} ${l.name}${l.lv === 'Lv.' + MY_LEVEL.lv ? ' <span class="pixel-badge dark">지금</span>' : ''}</div>
+                      <div class="lv-line">${l.alias} · 아이템: ${l.item}</div>
+                      <div class="lv-line" style="color:var(--text);">조건 ${l.cond}</div>
+                      <div class="lv-line" style="color:var(--text);">혜택 ${l.perk}</div>
+                    </div>
+                  </div>`).join('')}
+              </div>
+            </div>
+          </div>`);
+      }
+      document.getElementById('level-sheet').classList.add('open');
     }
 
     function friendCard(m) {
       const e = ffEsc;
       const photo = m.photos && m.photos[0];
       const line1 = m.age ? [`${m.age}세`, m.gender, m.height ? `${m.height}cm` : '', m.residence].filter(Boolean).join(' · ') : m.meta;
-      const line2 = [m.job, m.school].filter(Boolean).join(' · ');
+      const line2 = [m.job, m.affiliation, m.school].filter(Boolean).join(' · ');
       const extra = [
         m.drinking && m.drinking !== '비공개' ? `음주 ${m.drinking}` : '',
         m.smoking && m.smoking !== '비공개' ? m.smoking : '',
@@ -133,7 +182,7 @@
 
     function renderPage() {
       document.getElementById('app-main').innerHTML = `
-        ${accountCard()}
+        ${profileCard()}
         <div class="section-head">
           <h2 class="section-title">내 지인 ${myFriends.length}</h2>
           <button class="btn btn-dark btn-sm" onclick="openAddFriendSheet()">+ 새 지인 등록하기</button>
@@ -144,29 +193,7 @@
             <div class="card-sub" style="margin:4px 0 12px;">소개해 주고 싶은 지인을 등록해 보세요.</div>
             <button class="btn btn-dark btn-sm" onclick="openAddFriendSheet()">+ 새 지인 등록하기</button>
           </div>`}
-
-        <div class="section-head"><h2 class="section-title">내 주선자 레벨</h2></div>
-        <div class="lv-card">
-          <div class="pixel-avatar"><img src="${AVATARS[1]}" alt="Lv.1 수습 큐피트" /></div>
-          <div style="flex:1; min-width:0;">
-            <div class="badge-row"><span class="pixel-badge dark">Lv.1</span></div>
-            <div class="card-title">수습 큐피트</div>
-            <div class="lv-bar"><i style="width:0%"></i></div>
-            <div class="lv-line">다음 Lv.2까지 · 첫 매칭 성사 0 / 1</div>
-          </div>
-        </div>
-        <div class="pixel-card" style="margin-top:12px; padding:4px 14px;">
-          ${LEVELS.map(l => `
-            <div class="lv-row ${l.img ? '' : 'locked'}">
-              <div class="lv-thumb">${l.img ? `<img src="${l.img}" alt="${l.lv}" />` : (l.lv === 'Hidden' ? '?' : l.lv.replace('Lv.', ''))}</div>
-              <div style="flex:1; min-width:0;">
-                <div class="lv-name">${l.lv} ${l.name}</div>
-                <div class="lv-line">${l.alias} · 아이템: ${l.item}</div>
-                <div class="lv-line" style="color:var(--text);">조건 ${l.cond}</div>
-                <div class="lv-line" style="color:var(--text);">혜택 ${l.perk}</div>
-              </div>
-            </div>`).join('')}
-        </div>`;
+`;
     }
     renderPage();
     syncFromServer();
