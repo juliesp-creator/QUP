@@ -3,19 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>큡(Qup) · 크루 픽</title>
+  <title>큡(Qup) · 탐색</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
   <link rel="stylesheet" href="shared.css" />
 </head>
 <body>
-  <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). 이 파일에서는 renderPage()만 수정하세요. -->
+  <!-- 담당: millie.on · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
+  <script src="card.js"></script>
+  <script src="arrow.js"></script>
   <script>
     mountShell('feed');
 
-    // ===== 크루 픽 탐색 피드 (담당: ____) =====
+    // ===== 탐색 리스트 (피드) =====
+    // 상단 필터 칩: 성별 · 나이대 · 활동 지역 · 키워드 (현재는 지역/성별만 구현 — 나이대, 키워드 추가 필요)
+    // 카드는 card.js의 cardHtml(c), 화살 쏘기 시트는 arrow.js
     let currentFilter = 'all';
     const FILTERS = ['전체', '판교·분당', '서울', '여성', '남성'];
 

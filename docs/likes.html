@@ -9,25 +9,28 @@
   <link rel="stylesheet" href="shared.css" />
 </head>
 <body>
-  <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). 이 파일에서는 renderPage()만 수정하세요. -->
+  <!-- 담당: millie.on · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
+  <script src="card.js"></script>
+  <script src="arrow.js"></script>
   <script>
     mountShell('likes');
 
-    // ===== 찜 화면 (담당: ____) =====
+    // ===== 찜 리스트 (화살 쏜 리스트) =====
+    // 찜한 상대 카드 목록. 화살 쏜 상대를 따로 보여주는 영역은 담당자가 추가
     function renderPage() {
       const items = INITIAL_CANDIDATES.filter(c => likes.includes(c.id));
       document.getElementById('app-main').innerHTML = `
         <div class="section-head">
-          <h2 class="section-title">내가 찜한 크루 픽</h2>
+          <h2 class="section-title">내가 찜한 상대</h2>
           <span class="section-sub">${items.length}명</span>
         </div>
         ${items.length ? items.map(cardHtml).join('') : `
           <div class="empty-state">
-            <div style="font-family:var(--font-pixel); margin-bottom:6px;">아직 찜한 크루 픽이 없어요</div>
-            <div style="font-size:13px; color:var(--muted); margin-bottom:14px;">크루 픽 탭에서 눈여겨볼 지인을 찜해 보세요.</div>
-            <button class="btn btn-dark btn-sm" onclick="location.href='feed.html'">크루 픽 둘러보기</button>
+            <div style="font-family:var(--font-pixel); margin-bottom:6px;">아직 찜한 상대가 없어요</div>
+            <div style="font-size:13px; color:var(--muted); margin-bottom:14px;">탐색 탭에서 눈여겨볼 지인을 찜해 보세요.</div>
+            <button class="btn btn-dark btn-sm" onclick="location.href='feed.html'">탐색 둘러보기</button>
           </div>`}`;
     }
     renderPage();
