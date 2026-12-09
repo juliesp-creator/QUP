@@ -59,13 +59,16 @@ function areaOf(residence) {
 }
 
 // 서버 프로필을 탐색 카드가 읽는 모양으로 맞춘다.
-// 보증 주선자 필드 이름은 서버 응답 확정 전이라 voucher / owner / owner* 순서로 찾아 본다.
+// 보증 배지는 주선자의 회사명 + LDAP 아이디로 보여 준다 (예: 카카오모빌리티 jay.pl 크루 보증).
+//   서버 voucher/owner: { team, name, level, company, ldap } → company·ldap을 먼저 쓰고, 없으면 team·name
 function fromServerProfile(p) {
   const o = p.owner || p.crew_owner || {};
-  const voucher = p.voucher || {
-    team: o.team ?? p.ownerTeam ?? '',
-    name: o.name ?? p.ownerName ?? '',
-    level: o.level ?? p.ownerLevel ?? 1,
+  const raw = p.voucher || o;
+  const voucher = {
+    ...raw,
+    team: raw.company || o.company || raw.team || o.team || p.ownerTeam || '',
+    name: raw.ldap || o.ldap || raw.name || o.name || p.ownerName || '',
+    level: raw.level ?? o.level ?? p.ownerLevel ?? 1,
   };
   const label = [voucher.team, voucher.name].filter(Boolean).join(' ');
   return {
