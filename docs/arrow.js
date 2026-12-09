@@ -15,14 +15,89 @@ let selectedMyFriendId = null;
 const RESPONSE_DAYS = 7;
 const MEMO_MAX = 100;
 
-let arrows = loadState('qup_millie_arrows', []);
-function saveArrows() { saveState('qup_millie_arrows', arrows); }
+// ---------- 계정별 저장 ----------
+// 크루 로그인(qup-api.js, ley.im)을 하면 내 지인 목록이 서버 목록(서버 id)으로 바뀐다.
+// 찜·화살을 계정마다 따로 저장해서, 로그인·로그아웃으로 지인 id가 바뀌어도 섞이거나 '삭제된 지인'으로 잘못 잡히지 않게 한다.
+// (qup-api.js가 없는 화면에서도 같은 계정을 보도록 로그인 정보는 localStorage에서 직접 읽는다)
+function crewLoggedIn() { return !!(loadState('qup_auth_token', null) && loadState('qup_auth_user', null)); }
+function millieKey(base) {
+  const u = loadState('qup_auth_user', null);
+  return crewLoggedIn() ? `${base}:u:${u.id ?? u.email}` : base;
+}
+
+let arrows = loadState(millieKey('qup_millie_arrows'), []);
+function saveArrows() { saveState(millieKey('qup_millie_arrows'), arrows); }
+
+// ---------- 탐색 후보 ----------
+// 크루 로그인 상태면 서버에 등록된 다른 크루의 지인(QupApi.allProfiles)을 쓰고, 아니면 data.js 목업을 쓴다.
+// 서버 목록은 탐색 화면을 열 때 refreshCandidates()로 받아 이 계정 저장소에 캐시한다.
+const SERVER_CANDS_KEY = 'qup_millie_server_cands';
+function serverCandidates() {
+  const cache = loadState(millieKey(SERVER_CANDS_KEY), null);
+  return crewLoggedIn() && cache && Array.isArray(cache.list) ? cache.list : null;
+}
+function candidates() { return serverCandidates() || INITIAL_CANDIDATES; }
+// id로 찾기: 서버 후보 → 목업 순서 (홈 화면은 아직 목업 후보 id로 화살 시트를 연다)
+function findCandidate(id) {
+  return (serverCandidates() || []).find((x) => x.id === id) || INITIAL_CANDIDATES.find((x) => x.id === id);
+}
+
+function areaOf(residence) {
+  const r = String(residence || '').trim();
+  if (/판교|분당/.test(r)) return '판교·분당';
+  return r.split(/\s+/)[0] || '';
+}
+
+// 서버 프로필을 탐색 카드가 읽는 모양으로 맞춘다.
+// 보증 주선자 필드 이름은 서버 응답 확정 전이라 voucher / owner / owner* 순서로 찾아 본다.
+function fromServerProfile(p) {
+  const o = p.owner || p.crew_owner || {};
+  const voucher = p.voucher || {
+    team: o.team ?? p.ownerTeam ?? '',
+    name: o.name ?? p.ownerName ?? '',
+    level: o.level ?? p.ownerLevel ?? 1,
+  };
+  const label = [voucher.team, voucher.name].filter(Boolean).join(' ');
+  return {
+    ...p,
+    id: String(p.id),
+    voucher,
+    crew: label ? `${label} 크루 보증` : '크루 보증',
+    crewLv: voucher.level || 1,
+    status: p.status || '탐색 중',
+    // 활동 지역 필터용 권역: 서버에는 거주지(residence)만 있어서 큰 권역으로 묶는다
+    region: p.region || areaOf(p.residence),
+    // 매력 태그(tags)는 서버에 아직 없다 → profileOf()가 취미(hobbies)로 채운다
+    photos: Array.isArray(p.photos) ? p.photos : [],
+  };
+}
+
+// 서버에서 탐색 후보를 받아 캐시한다. 바뀐 게 있으면 true.
+// 내 지인은 뺀다: 서버가 등록한 크루(ownerId)를 주면 그걸로, 아니면 내 지인 id로 거른다.
+async function refreshCandidates() {
+  if (typeof QupApi === 'undefined' || !QupApi.loggedIn) return false;
+  const me = QupApi.user || {};
+  const myId = me.id ?? me.email;
+  const mine = new Set(myFriends.map((m) => String(m.id)));
+  const all = await QupApi.allProfiles();
+  const list = (all || [])
+    .filter((p) => (p.ownerId != null ? String(p.ownerId) !== String(myId) : !mine.has(String(p.id))))
+    .map(fromServerProfile);
+  const before = JSON.stringify(serverCandidates());
+  saveState(millieKey(SERVER_CANDS_KEY), { list, at: Date.now() });
+  return JSON.stringify(list) !== before;
+}
 
 // 내 지인을 삭제하면(my.html) 그 지인이 쏜 화살은 '삭제된 지인'으로 남긴다.
 // 이름 같은 개인정보는 지우고, 받은 쪽에서는 프로필을 더 이상 볼 수 없다.
 const DELETED_FRIEND = '삭제된 지인';
 const isFromDeleted = (a) => !!a.fromDeleted;
+// 삭제로 보는 조건: 지금 내 지인 목록이 이 계정의 목록일 때만.
+// 로그인했는데 서버 목록을 아직 못 받아 목업 목록이 남아 있으면(사내망 등) 겹치는 지인이 하나도 없으니 건너뛴다.
 (function markDeletedFriends() {
+  const ids = new Set(myFriends.map((m) => m.id));
+  const known = arrows.filter((a) => !a.fromDeleted).map((a) => a.fromId);
+  if (myFriends.length && known.length && !known.some((id) => ids.has(id))) return;
   let changed = false;
   arrows.forEach((a) => {
     if (!a.fromDeleted && !myFriends.some((m) => m.id === a.fromId)) {
@@ -55,7 +130,7 @@ function takenPairs() {
 }
 function isBlocked(friendId, candidateId) {
   if (arrows.some((a) => a.fromId === friendId && a.toId === candidateId)) return true;
-  const m = myFriends.find((x) => x.id === friendId), c = INITIAL_CANDIDATES.find((x) => x.id === candidateId);
+  const m = myFriends.find((x) => x.id === friendId), c = findCandidate(candidateId);
   return !!(m && c && takenPairs().has(`${baseName(m.name)}|${baseName(c.name)}`));
 }
 
@@ -103,7 +178,7 @@ function ensureArrowSheet() {
 function openArrowSheet(candidateId, presetFriendId) {
   ensureArrowSheet();
   selectedCandidateId = candidateId;
-  const c = INITIAL_CANDIDATES.find(x => x.id === candidateId);
+  const c = findCandidate(candidateId);
   if (!myFriends.length) { showToast('먼저 내 지인을 1명 이상 등록해 주세요'); return; }
   const available = myFriends.filter((m) => !isBlocked(m.id, candidateId));
   if (!available.length) { showToast('모든 지인이 이미 화살을 주고받았어요'); return; }
@@ -132,7 +207,7 @@ function renderArrowOptions() {
 function selectMyFriend(id) { selectedMyFriendId = id; renderArrowOptions(); }
 
 function submitArrow() {
-  const c = INITIAL_CANDIDATES.find(x => x.id === selectedCandidateId);
+  const c = findCandidate(selectedCandidateId);
   const m = myFriends.find(x => x.id === selectedMyFriendId);
   if (!c || !m) return;
   if (isBlocked(m.id, c.id)) { showToast('이미 화살을 주고받은 조합이에요'); return; }
