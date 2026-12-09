@@ -418,7 +418,7 @@
               </div>
               ${voucherHtml(p.voucher)}
               <div class="mini-foot">
-                ${p.hobbies[0] ? `<span class="tag">#${p.hobbies[0]}</span>` : '<span></span>'}
+                ${p.tags && p.tags[0] ? `<span class="tag">#${escHtml(String(p.tags[0]).replace(/^#/, ''))}</span>` : '<span></span>'}
                 ${i < 2 ? '<span class="pixel-badge dark">NEW</span>' : ''}
               </div>
             </div>`;
