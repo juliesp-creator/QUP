@@ -210,3 +210,29 @@ body.soft .photo-empty { background: linear-gradient(160deg, #FBF1D8, #F3E4C0); 
 /* 제목이 좁은 화면에서 갈라지지 않게 */
 body.soft .section-head { flex-wrap: wrap; gap: 4px 10px; }
 body.soft .section-title { white-space: nowrap; }
+
+/* ============================================================
+   바텀시트: 부드러운 스크롤 · 올라오는 모션 · 고정 제목
+   ============================================================ */
+body.soft .sheet-backdrop { overscroll-behavior: contain; }
+body.soft .sheet {
+  overscroll-behavior: contain;          /* 시트 끝에서 뒤 화면이 같이 스크롤되지 않게 */
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  scrollbar-width: thin; scrollbar-color: #DCC48F transparent;
+  max-height: 90dvh;
+}
+body.soft .sheet::-webkit-scrollbar { width: 6px; }
+body.soft .sheet::-webkit-scrollbar-track { background: transparent; margin: 24px 0; }
+body.soft .sheet::-webkit-scrollbar-thumb { background: #DCC48F; border-radius: 999px; }
+body.soft .sheet > .sheet-title {          /* 길게 스크롤해도 제목과 닫기 버튼이 위에 남는다 */
+  position: sticky; top: -22px; z-index: 3;
+  margin: -22px -20px 12px; padding: 22px 20px 10px;
+  background: inherit;
+}
+body.soft .sheet-backdrop.open { animation: sheetFade .2s ease-out; }
+body.soft .sheet-backdrop.open .sheet { animation: sheetUp .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes sheetUp { from { transform: translateY(36px); opacity: .6; } to { transform: none; opacity: 1; } }
+@keyframes sheetFade { from { opacity: 0; } to { opacity: 1; } }
+body:has(.sheet-backdrop.open) { overflow: hidden; }   /* 시트가 열려 있는 동안 뒤 화면 고정 */
+@media (prefers-reduced-motion: reduce) { body.soft .sheet-backdrop.open, body.soft .sheet-backdrop.open .sheet { animation: none; } body.soft .sheet { scroll-behavior: auto; } }
