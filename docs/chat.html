@@ -669,9 +669,11 @@ const Cupid = (() => {
         </div>`}`;
     }
 
+    let keepTyped = false;
     function renderPage() {
       const ch = openId && chats.find(c => c.id === openId);
-      const typed = document.getElementById('room-input')?.value || '';   // 새로고침돼도 쓰던 글은 남긴다
+      // 자동 새로고침(서버 20초 주기) 때만 쓰던 글을 남긴다. 보내기·버튼 동작 뒤에는 비운 입력창 그대로 그린다.
+      const typed = keepTyped ? (document.getElementById('room-input')?.value || '') : '';
       document.getElementById('app-main').innerHTML = ch ? roomHtml(ch) : listHtml();
       const input = document.getElementById('room-input');
       if (input && typed) input.value = typed;
@@ -688,7 +690,15 @@ const Cupid = (() => {
       if (Cupid.send(current(), v, onChange) === 'blocked') {
         showToast('연락처는 보낼 수 없어요');
         const again = document.getElementById('room-input'); if (again) again.value = v;   // 막힌 글은 고칠 수 있게 되돌린다
+        return;
       }
+      // 한글 입력 중(마지막 글자 조합 중)에 보내면 입력기가 비운 뒤에 글자를 다시 넣는 경우가 있어, 잠시 뒤 한 번 더 비운다
+      const clearLeftover = () => {
+        const i = document.getElementById('room-input');
+        if (i && i.value && v.endsWith(i.value.trim())) i.value = '';
+      };
+      setTimeout(clearLeftover, 0); setTimeout(clearLeftover, 120);
+      document.getElementById('room-input')?.addEventListener('compositionend', () => setTimeout(clearLeftover, 0), { once: true });
     }
 
     // 상대 지인 프로필: 탐색으로 다시 가지 않고 채팅방에서 바로 본다
@@ -765,7 +775,7 @@ const Cupid = (() => {
       Cupid.refresh().then(() => { saveState('qup_cupid_lv', Math.max(loadState('qup_cupid_lv', 0), Cupid.level().i)); go(openId); });
       setInterval(async () => {
         if (document.hidden) return;
-        if (await Cupid.refresh()) onChange();
+        if (await Cupid.refresh()) { keepTyped = true; onChange(); keepTyped = false; }
       }, 20000);
     } else {
       Cupid.seedIncoming();
