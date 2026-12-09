@@ -8,7 +8,8 @@
 //   await QupApi.allProfiles()               서버에 등록된 모든 지인 (크루 픽 피드 연동용)
 //   await QupApi.saveProfile(friend, id?)    등록(id 없음) / 수정
 //   await QupApi.deleteProfile(id)
-//   openAuthSheet(onDone)                    로그인 · 가입 시트
+//   openAuthSheet(onDone)                    로그인 · 가입 시트 (LDAP 아이디 = 이메일 @ 앞, 공동체 = 이메일 도메인. 둘 다 자동)
+//   await QupApi.me()                        내 정보 { user(+createdAt), stats{ friends, sentArrows, receivedArrows, inProgress, matched } }
 //   await QupApi.profile(id)                 지인 상세 (소개글 원문 intro 포함. 목록에는 intro 가 없다)
 //   openProfileDetail(profileOrId)           지인 상세 카드 시트 (입력한 정보 + 소개글 전체)
 //   qupSummaryHtml(profile)                  카드의 한 줄 요약 HTML. AI 가 만든 요약이면 앞에 [AI 요약] 라벨
@@ -70,7 +71,7 @@ const QupApi = {
     }
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && this.token) this.clear();
-    if (!res.ok) throw new Error(data.error || `요청에 실패했어요. (${res.status})`);
+    if (!res.ok) throw Object.assign(new Error(data.error || `요청에 실패했어요. (${res.status})`), { status: res.status });
     return data;
   },
 
@@ -85,6 +86,12 @@ const QupApi = {
 
   async signup(form) { this.setSession(await this.req('POST', '/api/auth/signup', form)); return this.user; },
   async login(email, password) { this.setSession(await this.req('POST', '/api/auth/login', { email, password })); return this.user; },
+  // 내 정보: { user{ id, email, name, team, company, createdAt }, stats{ friends, sentArrows, receivedArrows, inProgress, matched } }
+  async me() {
+    const r = await this.req('GET', '/api/me');
+    this.user = { ...(this.user || {}), ...r.user }; saveState('qup_auth_user', this.user);
+    return r;
+  },
   async logout() { try { await this.req('POST', '/api/auth/logout'); } catch { /* 서버에 못 닿아도 이 기기에서는 로그아웃 */ } this.clear(); },
 
   async myProfiles() { return (await this.req('GET', '/api/profiles?mine=1')).profiles; },
@@ -134,20 +141,9 @@ function openAuthSheet(onDone) {
             <button type="button" class="chip" id="qa-tab-login" onclick="qaSetMode('login')">로그인</button>
             <button type="button" class="chip" id="qa-tab-signup" onclick="qaSetMode('signup')">처음이에요 (가입)</button>
           </div>
-          <div id="qa-signup-only">
-            <span class="field-label">LDAP 아이디</span>
-            <input type="text" class="input" id="qa-name" maxlength="30" placeholder="예: julie.sp" autocomplete="username" autocapitalize="none" spellcheck="false" />
-            <span class="field-label">공동체</span>
-            <select class="input" id="qa-community" onchange="qaCommunityChange()">
-              <option value="">공동체를 선택하세요</option>
-              ${(typeof COMMUNITIES !== 'undefined' ? COMMUNITIES : ['카카오', '카카오모빌리티']).map((c) => `<option value="${c}">${c}</option>`).join('')}
-              <option value="__other">기타 (직접 입력)</option>
-            </select>
-            <input type="text" class="input" id="qa-community-other" maxlength="30" placeholder="공동체 이름을 입력하세요" style="display:none; margin-top:8px;" />
-            <div class="card-sub" style="margin-top:6px;">보증 배지에 "공동체 + LDAP 아이디"로 보여요.</div>
-          </div>
           <span class="field-label">회사 이메일</span>
-          <input type="email" class="input" id="qa-email" maxlength="100" placeholder="name@kakaomobility.com" autocomplete="username" />
+          <input type="email" class="input" id="qa-email" maxlength="100" placeholder="name@kakaomobility.com" autocomplete="username" oninput="qaShowCompany()" />
+          <div class="card-sub" id="qa-company-hint" style="margin-top:6px;"></div>
           <span class="field-label">비밀번호</span>
           <input type="password" class="input" id="qa-password" maxlength="64" placeholder="영문+숫자 8자 이상" autocomplete="current-password" />
           <div id="qa-invite-wrap">
@@ -166,15 +162,24 @@ function openAuthSheet(onDone) {
   document.getElementById('auth-sheet').classList.add('open');
 }
 
-function qaCommunityChange() {
-  const other = document.getElementById('qa-community').value === '__other';
-  const box = document.getElementById('qa-community-other');
-  box.style.display = other ? '' : 'none';
-  if (other) box.focus();
-}
-function qaCommunity() {
-  const sel = document.getElementById('qa-community').value;
-  return sel === '__other' ? document.getElementById('qa-community-other').value.trim() : sel;
+// 공동체는 회사 이메일 도메인으로 정해진다 (서버도 같은 표로 정한다). 화면에서는 미리 보여 주기만 한다.
+const QUP_COMPANY_BY_DOMAIN = {
+  'kakaocorp.com': '카카오', 'kakaomobility.com': '카카오모빌리티', 'kakaobank.com': '카카오뱅크',
+  'kakaopaycorp.com': '카카오페이', 'kakaopaysec.com': '카카오페이증권', 'kakaoent.com': '카카오엔터테인먼트',
+  'kakaogames.com': '카카오게임즈', 'kakaostyle.com': '카카오스타일', 'kakaopiccoma.com': '카카오픽코마',
+  'kakaoenterprise.com': '카카오엔터프라이즈', 'kakaohealthcare.com': '카카오헬스케어', 'kakaovx.com': '카카오VX'
+};
+function qaCompanyOf(email) { return QUP_COMPANY_BY_DOMAIN[String(email || '').trim().toLowerCase().split('@')[1] || ''] || ''; }
+function qaShowCompany() {
+  const hint = document.getElementById('qa-company-hint');
+  if (!hint) return;
+  const email = document.getElementById('qa-email').value.trim();
+  const company = qaCompanyOf(email);
+  const ldap = email.split('@')[0];
+  hint.style.display = qaMode === 'signup' ? '' : 'none';
+  hint.textContent = company && ldap ? `LDAP 아이디: ${ldap} · 공동체: ${company} (이메일로 자동 확인)`
+    : /@[^@\s]+\.[^@\s]+$/.test(email) ? '카카오 공동체 회사 이메일로만 가입할 수 있어요.'
+    : 'LDAP 아이디와 공동체는 회사 이메일로 자동으로 정해져요. 보증 배지에 "공동체 + LDAP 아이디"로 보여요.';
 }
 
 function qaSetMode(mode) {
@@ -182,12 +187,12 @@ function qaSetMode(mode) {
   const signup = mode === 'signup';
   document.getElementById('qa-tab-login').classList.toggle('active', !signup);
   document.getElementById('qa-tab-signup').classList.toggle('active', signup);
-  document.getElementById('qa-signup-only').style.display = signup ? '' : 'none';
   document.getElementById('qa-invite-wrap').style.display = signup ? '' : 'none';
   document.getElementById('qa-title').textContent = signup ? '크루 가입' : '크루 로그인';
   document.getElementById('qa-submit').textContent = signup ? '가입하고 시작하기' : '로그인';
   document.getElementById('qa-password').autocomplete = signup ? 'new-password' : 'current-password';
   document.getElementById('qa-error').textContent = '';
+  qaShowCompany();
 }
 
 async function qaSubmit() {
@@ -197,25 +202,59 @@ async function qaSubmit() {
   if (btn.disabled) return;
   err.textContent = '';
   if (qaMode === 'signup') {
-    if (!/^[a-z0-9._-]{2,30}$/i.test(v('qa-name'))) { err.textContent = 'LDAP 아이디를 영문으로 입력해 주세요. 예: julie.sp'; return; }
-    if (!qaCommunity()) { err.textContent = '공동체를 선택해 주세요.'; return; }
+    if (!qaCompanyOf(v('qa-email'))) { err.textContent = '카카오 공동체 회사 이메일로 가입해 주세요.'; return; }
   }
   btn.disabled = true;
   const label = btn.textContent;
   btn.textContent = '잠시만요...';
   try {
     const user = qaMode === 'signup'
-      ? await QupApi.signup({ name: v('qa-name'), team: qaCommunity(), company: qaCommunity(), email: v('qa-email'), password: document.getElementById('qa-password').value, inviteCode: v('qa-invite') })
+      ? await QupApi.signup({ email: v('qa-email'), password: document.getElementById('qa-password').value, inviteCode: v('qa-invite') })
       : await QupApi.login(v('qa-email'), document.getElementById('qa-password').value);
     document.getElementById('qa-password').value = '';
     closeSheet('auth-sheet');
     showToast(`${user.name}님, 반가워요`);
     if (qaOnDone) qaOnDone(user);
   } catch (e) {
-    err.textContent = e.message;
+    if (qaMode === 'signup' && e.status === 409) qaShowAlreadyJoined(v('qa-email'));
+    else err.textContent = e.message;
   }
   btn.disabled = false;
   btn.textContent = label;
+}
+
+// 가입하려는 이메일이 이미 있으면 팝업으로 알리고, 그 이메일로 로그인하게 이어 준다
+function qaShowAlreadyJoined(email) {
+  document.getElementById('qa-dup')?.remove();
+  if (!document.getElementById('qa-dup-style')) {
+    document.head.insertAdjacentHTML('beforeend', `<style id="qa-dup-style">
+      .qa-dup { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(35, 42, 31, .45); }
+      .qa-dup-card { width: 100%; max-width: 300px; text-align: center; background: var(--surface, #fff); border: 2px solid var(--line, #333); border-radius: 18px; padding: 22px 18px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+      .qa-dup-card .card-title { margin-bottom: 6px; }
+      .qa-dup-card .card-sub { margin-bottom: 16px; line-height: 1.5; word-break: break-all; }
+      .qa-dup-card .btn { width: 100%; }
+      .qa-dup-card .btn + .btn { margin-top: 8px; }
+    </style>`);
+  }
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="qa-dup" id="qa-dup" role="alertdialog" aria-modal="true" aria-labelledby="qa-dup-title" onclick="if(event.target===this) this.remove()">
+      <div class="qa-dup-card">
+        <div class="card-title" id="qa-dup-title">이미 가입된 계정이에요.</div>
+        <div class="card-sub">${esc(email)}<br/>이 이메일로 로그인해 주세요.</div>
+        <button class="btn btn-dark" onclick="qaDupToLogin()">로그인하기</button>
+        <button class="btn" onclick="document.getElementById('qa-dup').remove()">닫기</button>
+      </div>
+    </div>`);
+}
+function qaDupToLogin() {
+  document.getElementById('qa-dup')?.remove();
+  const email = document.getElementById('qa-email').value;
+  qaSetMode('login');
+  document.getElementById('qa-email').value = email;
+  const pw = document.getElementById('qa-password');
+  pw.value = '';
+  pw.focus();
 }
 
 // ------------------------------------------------------------
@@ -237,6 +276,7 @@ function qupMountLoginGate() {
       body.qup-gated { overflow: hidden; }
       body.qup-gated .top-bar .bell { pointer-events: none; opacity: .35; }   /* 화살 알림(목업)도 막는다 */
       .qup-gate { position: fixed; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center; padding: 24px; }
+      body:has(.sheet-backdrop.open) .qup-gate { visibility: hidden; }   /* 글래스 테마 시트는 비쳐 보여서, 시트가 열려 있으면 가림막 카드를 숨긴다 */
       .qup-gate-card { width: 100%; max-width: 320px; text-align: center; background: var(--surface, #fff); border: 2px solid var(--line, #333); border-radius: 18px; padding: 22px 18px 18px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
       .qup-gate-card img { width: 64px; height: 64px; object-fit: contain; margin-bottom: 6px; }
       .qup-gate-card .card-title { margin-bottom: 6px; }
