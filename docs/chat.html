@@ -684,7 +684,11 @@ const Cupid = (() => {
     function sendRoom() {
       const el = document.getElementById('room-input'), v = el.value.trim();
       if (!v) return;
-      if (Cupid.send(current(), v, onChange) === 'blocked') showToast('연락처는 보낼 수 없어요');
+      el.value = '';   // 보낸 글은 입력창에서 지운다 (다시 그릴 때 입력창 내용을 유지하므로 먼저 비운다)
+      if (Cupid.send(current(), v, onChange) === 'blocked') {
+        showToast('연락처는 보낼 수 없어요');
+        const again = document.getElementById('room-input'); if (again) again.value = v;   // 막힌 글은 고칠 수 있게 되돌린다
+      }
     }
 
     // 상대 지인 프로필: 탐색으로 다시 가지 않고 채팅방에서 바로 본다
