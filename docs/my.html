@@ -52,12 +52,13 @@
     }
 
     async function logoutCrew() {
-      if (!confirm('로그아웃할까요?\n이 기기에서는 목업 데이터로 돌아가요.')) return;
+      if (!confirm('로그아웃할까요?')) return;
       await QupApi.logout();
       localStorage.removeItem('qup_bw_my_friends');
       myFriends = INITIAL_MY_FRIENDS;
       showToast('로그아웃했어요');
       rerender();
+      qupMountLoginGate();   // 로그아웃하면 화면을 가린다
     }
 
     async function deleteFriend(id) {
@@ -158,7 +159,7 @@
       return `
         <div class="pixel-card">
           <div class="card-top">
-            <div class="pixel-avatar my-photo" ${photo ? `style="background-image:url('${photo}')"` : ''}>
+            <div class="pixel-avatar my-photo" role="button" title="상세보기" style="cursor:pointer;${photo ? `background-image:url('${photo}')` : ''}" onclick="openProfileDetail('${m.id}')">
               ${photo ? '' : `<span>${e(m.name).slice(0, 1)}</span>`}
               ${m.photos && m.photos.length > 1 ? `<span class="avatar-tag">${m.photos.length}장</span>` : ''}
             </div>
@@ -176,6 +177,7 @@
           <div class="card-actions" style="margin-top:12px;">
             ${m.status === '주선자 조율 중' || m.status === '화살 도착'
               ? `<button class="btn btn-sm" onclick="location.href='chat.html'">주선자 채팅 가기</button>` : ''}
+            <button class="btn btn-sm" onclick="openProfileDetail('${m.id}')">상세보기</button>
             <span style="flex:1;"></span>
             <button class="btn btn-sm" onclick="openAddFriendSheet('${m.id}')">수정</button>
             <button class="btn btn-sm" onclick="deleteFriend('${m.id}')">삭제</button>

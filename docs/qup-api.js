@@ -9,6 +9,9 @@
 //   await QupApi.saveProfile(friend, id?)    등록(id 없음) / 수정
 //   await QupApi.deleteProfile(id)
 //   openAuthSheet(onDone)                    로그인 · 가입 시트
+//   await QupApi.profile(id)                 지인 상세 (소개글 원문 intro 포함. 목록에는 intro 가 없다)
+//   openProfileDetail(profileOrId)           지인 상세 카드 시트 (입력한 정보 + 소개글 전체)
+//                                            카드의 [상세보기]에서 부르면 된다. 서버 지인이면 소개글 원문을 불러와 채운다.
 //
 // 탐색 · 찜 · 화살 · 당사자 수락 (서버 스펙: millie.on 요청)
 //   프로필 응답: ownerId, owner{team,name,level}, mine, region(권역), status(화살로 계산)
@@ -77,6 +80,7 @@ const QupApi = {
 
   async myProfiles() { return (await this.req('GET', '/api/profiles?mine=1')).profiles; },
   async allProfiles() { return (await this.req('GET', '/api/profiles')).profiles; },
+  async profile(id) { return (await this.req('GET', `/api/profiles/${encodeURIComponent(id)}`)).profile; },   // 상세: 소개글 원문 포함
   async saveProfile(friend, id) {
     return (await (id ? this.req('PUT', `/api/profiles/${encodeURIComponent(id)}`, friend) : this.req('POST', '/api/profiles', friend))).profile;
   },
@@ -198,4 +202,142 @@ async function qaSubmit() {
   }
   btn.disabled = false;
   btn.textContent = label;
+}
+
+// ------------------------------------------------------------
+// 로그인 가림막: 로그아웃 상태면 화면(#app-main)을 흐리게 가리고 로그인 · 가입을 안내한다.
+//   위쪽 바 · 아래 탭은 그대로 쓸 수 있다. 로그인하면 새로고침해서 서버 데이터로 다시 그린다.
+//   당사자 수락 화면(invite.html)은 로그인 없이 쓰므로 가리지 않는다.
+//   다른 화면에서 끄려면 이 파일보다 먼저 window.QUP_NO_LOGIN_GATE = true
+// ------------------------------------------------------------
+function qupMountLoginGate() {
+  const off = window.QUP_NO_LOGIN_GATE || /invite\.html$/.test(location.pathname);
+  const main = document.getElementById('app-main');
+  document.getElementById('qup-gate')?.remove();
+  document.body.classList.remove('qup-gated');
+  if (QupApi.loggedIn || off || !main) return;
+
+  if (!document.getElementById('qup-gate-style')) {
+    document.head.insertAdjacentHTML('beforeend', `<style id="qup-gate-style">
+      body.qup-gated #app-main { filter: blur(7px); pointer-events: none; user-select: none; }
+      body.qup-gated { overflow: hidden; }
+      body.qup-gated .top-bar .bell { pointer-events: none; opacity: .35; }   /* 화살 알림(목업)도 막는다 */
+      .qup-gate { position: fixed; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center; padding: 24px; }
+      .qup-gate-card { width: 100%; max-width: 320px; text-align: center; background: var(--surface, #fff); border: 2px solid var(--line, #333); border-radius: 18px; padding: 22px 18px 18px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+      .qup-gate-card img { width: 64px; height: 64px; object-fit: contain; margin-bottom: 6px; }
+      .qup-gate-card .card-title { margin-bottom: 6px; }
+      .qup-gate-card .card-sub { margin-bottom: 14px; line-height: 1.5; }
+    </style>`);
+  }
+  document.body.classList.add('qup-gated');
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="qup-gate" id="qup-gate" role="dialog" aria-modal="true" aria-labelledby="qup-gate-title">
+      <div class="qup-gate-card">
+        <img src="chunsik-head.png" alt="" onerror="this.remove()" />
+        <div class="card-title" id="qup-gate-title">크루 로그인이 필요해요</div>
+        <div class="card-sub">큡은 카카오 공동체 크루끼리 지인을 소개하는 서비스예요.<br/>로그인하면 크루들이 등록한 지인을 볼 수 있어요.</div>
+        <button class="btn btn-dark" style="width:100%;" onclick="openAuthSheet(() => location.reload())">로그인 · 가입</button>
+      </div>
+    </div>`);
+}
+document.addEventListener('DOMContentLoaded', qupMountLoginGate);
+
+// ------------------------------------------------------------
+// 지인 상세 카드 (시트): 주선자가 입력한 정보와 소개글 전체를 보여 준다.
+//   카드에는 AI 한 줄 요약만, 상세에는 소개글 원문까지.
+//   openProfileDetail(profile)  — 카드에 쓰던 프로필 객체 (또는 myFriends / 서버 id)
+// ------------------------------------------------------------
+const qpdEsc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let qpdCurrent = null;
+
+async function openProfileDetail(profileOrId) {
+  let p = typeof profileOrId === 'string'
+    ? ((typeof myFriends !== 'undefined' && myFriends.find((x) => x.id === profileOrId)) || { id: profileOrId })
+    : profileOrId;
+  if (!p) return;
+  qpdCurrent = p.id;
+  if (!document.getElementById('qpd-sheet')) {
+    document.head.insertAdjacentHTML('beforeend', `<style>
+      .qpd-photo { width: 100%; aspect-ratio: 4 / 5; max-height: 52vh; border-radius: 16px; background: var(--sub, #eee) center / cover no-repeat; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; font-size: 40px; color: var(--muted, #999); }
+      .qpd-thumbs { display: flex; gap: 6px; margin: -6px 0 14px; }
+      .qpd-thumbs button { width: 48px; height: 60px; border-radius: 8px; border: 2px solid transparent; background: center / cover no-repeat; cursor: pointer; padding: 0; }
+      .qpd-thumbs button.on { border-color: var(--line, #333); }
+      .qpd-name { font-size: 20px; margin: 6px 0 2px; }
+      .qpd-sec { margin-top: 18px; }
+      .qpd-sec h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted, #777); font-weight: 700; }
+      .qpd-info { display: grid; grid-template-columns: 76px 1fr; gap: 7px 10px; font-size: 14px; margin: 0; }
+      .qpd-info dt { color: var(--muted, #777); }
+      .qpd-info dd { margin: 0; }
+      .qpd-intro { white-space: pre-wrap; word-break: keep-all; line-height: 1.7; font-size: 14.5px; background: var(--surface, #fff); border: 1.5px solid var(--soft-line, #ddd); border-radius: 14px; padding: 14px; }
+      .qpd-sum { font-size: 13px; color: var(--muted, #777); margin-bottom: 8px; }
+    </style>`);
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="sheet-backdrop" id="qpd-sheet" onclick="if(event.target===this) closeSheet('qpd-sheet')">
+        <div class="sheet">
+          <div class="sheet-title"><span>지인 상세</span><button class="close-btn" onclick="closeSheet('qpd-sheet')" aria-label="닫기">X</button></div>
+          <div id="qpd-body"></div>
+        </div>
+      </div>`);
+  }
+  qpdRender(p, !p.intro && QupApi.loggedIn);
+  document.getElementById('qpd-sheet').classList.add('open');
+
+  // 서버 지인이면 상세(소개글 원문 포함)를 불러온다
+  if (QupApi.loggedIn && /^p_/.test(p.id || '') && !p.intro) {
+    try {
+      const full = await QupApi.profile(p.id);
+      if (qpdCurrent === p.id) qpdRender({ ...p, ...full }, false);
+    } catch (e) {
+      if (qpdCurrent === p.id) qpdRender(p, false, e.message);
+    }
+  }
+}
+
+function qpdShow(btn) {
+  document.getElementById('qpd-photo').style.backgroundImage = `url("${btn.dataset.src}")`;
+  btn.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+}
+
+function qpdRender(p, loading, error) {
+  const e = qpdEsc;
+  const photos = (p.photos || []).filter(Boolean);
+  const thisYear = new Date().getFullYear();
+  const birth = p.birthYear ? `${p.birthYear}년생 (올해 ${thisYear - p.birthYear}세)` : p.age ? `${p.age}세` : '';
+  const pub = (v) => (v && v !== '비공개' ? v : '');
+  const rows = [
+    ['나이', birth], ['성별', p.gender], ['키', p.height ? `${p.height}cm` : ''],
+    ['거주지', p.residence || p.region], ['직업', p.job], ['회사 / 팀', p.affiliation], ['학교', p.school],
+    ['음주', pub(p.drinking)], ['흡연', pub(p.smoking)], ['종교', pub(p.religion)]
+  ].filter(([, v]) => v);
+  const v = p.voucher || p.owner;
+  const voucher = v && (v.team || v.name) ? `${[v.team, v.name].filter(Boolean).join(' ')} 크루 보증` : '';
+  const intro = p.intro
+    ? `<div class="qpd-intro">${e(p.intro)}</div>`
+    : `<div class="qpd-intro" style="color:var(--muted,#777);">${loading ? '소개글을 불러오는 중...' : error ? `소개글을 불러오지 못했어요. ${e(error)}` : e(p.comment || p.quote || '소개글이 없어요.')}</div>`;
+
+  document.getElementById('qpd-body').innerHTML = `
+    <div class="qpd-photo" id="qpd-photo" ${photos[0] ? `style="background-image:url('${e(photos[0])}')"` : ''}>${photos[0] ? '' : e(String(p.name || '?').slice(0, 1))}</div>
+    ${photos.length > 1 ? `<div class="qpd-thumbs">${photos.map((src, i) => `<button class="${i ? '' : 'on'}" style="background-image:url('${e(src)}')" data-src="${e(src)}" onclick="qpdShow(this)" aria-label="사진 ${i + 1}"></button>`).join('')}</div>` : ''}
+    <div class="badge-row">
+      ${p.status ? `<span class="pixel-badge dark">${e(p.status)}</span>` : ''}
+      ${p.relation ? `<span class="pixel-badge gray">주선자의 ${e(p.relation)}</span>` : ''}
+      ${voucher ? `<span class="pixel-badge gray">${e(voucher)}</span>` : ''}
+    </div>
+    <h2 class="card-title qpd-name">${e(p.name)}</h2>
+    <div class="card-sub">${e([p.age ? `${p.age}세` : '', p.gender, p.region].filter(Boolean).join(' · '))}</div>
+
+    <div class="qpd-sec">
+      <h4>주선자의 소개글</h4>
+      ${p.comment && p.intro ? `<div class="qpd-sum">${p.commentSource === 'ai' ? 'AI 한 줄 요약 · ' : '한 줄 소개 · '}${e(p.comment)}</div>` : ''}
+      ${intro}
+    </div>
+
+    <div class="qpd-sec">
+      <h4>기본 정보</h4>
+      <dl class="qpd-info">${rows.map(([k, val]) => `<dt>${e(k)}</dt><dd>${e(val)}</dd>`).join('')}</dl>
+    </div>
+
+    ${p.idealType || p.ideal ? `<div class="qpd-sec"><h4>이상형</h4><div class="card-sub" style="font-size:14px;">${e(p.idealType || p.ideal)}</div></div>` : ''}
+    ${(p.hobbies || p.tags || []).length ? `<div class="qpd-sec"><h4>취미</h4><div class="tags-row">${(p.hobbies || p.tags).map((h) => `<span class="tag">#${e(h)}</span>`).join('')}</div></div>` : ''}
+    <button class="btn" style="width:100%; margin-top:20px;" onclick="closeSheet('qpd-sheet')">닫기</button>`;
 }
