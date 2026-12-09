@@ -17,6 +17,16 @@
     .pixel-avatar.my-photo { width: 76px; height: 95px; background: var(--sub) center / cover no-repeat; font-family: var(--font-pixel); font-size: 22px; color: var(--muted); }
     /* soft.css의 'body.soft .pixel-avatar { background: ... }'가 cover를 덮어써서 큰 사진의 왼쪽 위만 보이던 문제 방지 */
     .pixel-avatar.my-photo, body.soft .pixel-avatar.my-photo { background-size: cover; background-position: center; background-repeat: no-repeat; }
+    /* 내 정보 시트 */
+    .mi-sec { margin-top: 16px; }
+    .mi-sec h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 700; }
+    .mi-info { display: grid; grid-template-columns: 84px 1fr; gap: 8px 10px; font-size: 14px; margin: 0; }
+    .mi-info dt { color: var(--muted); }
+    .mi-info dd { margin: 0; word-break: break-all; }
+    .mi-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .mi-stat { border: 1.5px solid var(--soft-line, var(--line)); border-radius: 14px; padding: 10px 6px; text-align: center; background: var(--surface, #fff); }
+    .mi-stat b { display: block; font-size: 20px; }
+    .mi-stat span { font-size: 12px; color: var(--muted); }
   </style>
 </head>
 <body class="soft">
@@ -109,9 +119,75 @@
           <div class="card-actions" style="margin-top:10px;">
             <span style="flex:1;"></span>
             ${!u ? '<button class="btn btn-dark btn-sm" onclick="openAuthSheet(syncFromServer)">로그인 · 가입</button>'
-              : `${syncState === 'error' ? '<button class="btn btn-sm" onclick="syncFromServer()">다시 시도</button>' : ''}<button class="btn btn-sm" onclick="logoutCrew()">로그아웃</button>`}
+              : `${syncState === 'error' ? '<button class="btn btn-sm" onclick="syncFromServer()">다시 시도</button>' : ''}<button class="btn btn-sm" onclick="openMyInfoSheet()">내 정보</button><button class="btn btn-sm" onclick="logoutCrew()">로그아웃</button>`}
           </div>
         </div>`;
+    }
+
+    // ----- 내 정보 (시트): 크루 정보 · 큐피드 등급 · 주선 활동 -----
+    async function openMyInfoSheet() {
+      if (!QupApi.loggedIn) { openAuthSheet(syncFromServer); return; }
+      if (!document.getElementById('myinfo-sheet')) {
+        document.body.insertAdjacentHTML('beforeend', `
+          <div class="sheet-backdrop" id="myinfo-sheet" onclick="if(event.target===this) closeSheet('myinfo-sheet')">
+            <div class="sheet">
+              <div class="sheet-title"><span>내 정보</span><button class="close-btn" onclick="closeSheet('myinfo-sheet')">X</button></div>
+              <div id="myinfo-body"></div>
+            </div>
+          </div>`);
+      }
+      renderMyInfo(null, 'loading');
+      document.getElementById('myinfo-sheet').classList.add('open');
+      try { renderMyInfo(await QupApi.me()); }
+      catch (err) { renderMyInfo(null, err.message || '서버에 연결하지 못했어요.'); }
+    }
+
+    function renderMyInfo(data, state) {
+      const e = ffEsc;
+      const u = (data && data.user) || QupApi.user || {};
+      const st = data && data.stats;
+      const joined = u.createdAt ? new Date(u.createdAt).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+      const num = (n) => st ? n : '-';
+      document.getElementById('myinfo-body').innerHTML = `
+        <div class="card-top">
+          <div class="pixel-avatar my-lv-avatar">
+            <img src="${AVATARS[MY_LEVEL.lv] || AVATARS[1]}" alt="Lv.${MY_LEVEL.lv}" />
+            <span class="avatar-tag">Lv.${MY_LEVEL.lv}</span>
+          </div>
+          <div class="card-meta">
+            <h3 class="card-title">${e(u.name || '')}</h3>
+            <div class="card-sub">${e(u.company || u.team || '')}</div>
+            <div class="badge-row" style="margin:6px 0 0; align-items:center;">
+              <span class="pixel-badge dark">Lv.${MY_LEVEL.lv} ${e(MY_LEVEL.info.name)}</span>
+              <button type="button" class="link-btn lv-more" onclick="closeSheet('myinfo-sheet'); openLevelSheet()">등급 상세보기 ›</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mi-sec">
+          <h4>크루 정보</h4>
+          <dl class="mi-info">
+            <dt>LDAP 아이디</dt><dd>${e(u.name || '-')}</dd>
+            <dt>공동체</dt><dd>${e(u.company || '-')} <span class="card-sub">(회사 이메일로 확인)</span></dd>
+            <dt>회사 이메일</dt><dd>${e(u.email || '-')}</dd>
+            ${joined ? `<dt>가입일</dt><dd>${e(joined)}</dd>` : ''}
+          </dl>
+        </div>
+
+        <div class="mi-sec">
+          <h4>주선 활동</h4>
+          <div class="mi-stats">
+            <div class="mi-stat"><b>${num(st && st.friends)}</b><span>등록한 지인</span></div>
+            <div class="mi-stat"><b>${num(st && st.sentArrows)}</b><span>보낸 화살</span></div>
+            <div class="mi-stat"><b>${num(st && st.receivedArrows)}</b><span>받은 화살</span></div>
+            <div class="mi-stat"><b>${num(st && st.inProgress)}</b><span>진행 중</span></div>
+            <div class="mi-stat"><b>${num(st && st.matched)}</b><span>성사</span></div>
+          </div>
+          ${state === 'loading' ? '<div class="card-sub" style="margin-top:8px;">서버에서 불러오는 중...</div>'
+            : state ? `<div class="card-sub" style="margin-top:8px;">${e(state)}</div>` : ''}
+        </div>
+
+        <div class="card-sub" style="margin-top:16px;">다른 크루에게는 공동체 · LDAP 아이디 · 큐피드 등급만 보여요. 이메일은 보이지 않아요.</div>`;
     }
 
     // ----- 큐피드 등급 상세 (시트) -----
