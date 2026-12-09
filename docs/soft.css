@@ -420,3 +420,6 @@ html body.soft .summary { background: var(--glass); border: 1.5px solid var(--gl
 html body.soft .sum-item + .sum-item { border-left-color: rgba(124, 108, 240, 0.18); }
 html body.soft .sum-item span { color: var(--muted); }
 html body.soft .sum-item b { color: var(--ink); }
+/* 제목 밑줄(형광펜) 제거, 서버 연동 표시 제거 */
+html body.soft .section-title { background: none; padding: 0; }
+html body.soft .srv-live, html body.soft .home-hello .srv-live { display: none; }

@@ -244,6 +244,12 @@
       const b = document.getElementById('bell-badge'); if (!b) return;
       const n = unreadNews().length;
       b.textContent = n > 9 ? '9+' : n; b.style.display = n ? '' : 'none';
+      const cb = document.getElementById('chat-badge');   // 채팅 버튼: 서버 기준으로 아직 안 연 받은 화살만 센다
+      if (cb && crewLoggedIn()) {
+        let rd = {}; try { const u = (typeof QupApi !== 'undefined' && QupApi.user) || loadState('qup_auth_user', null) || {}; rd = loadState(`qup_serina_chat:u:${u.id ?? u.email ?? 'me'}`, {}) || {}; } catch (e) {}
+        const un = receivedArrows.filter(a => a.status === 'CUPID_REVIEW' && !a.fromDeleted && !(rd[a.id] && rd[a.id].read)).length;
+        cb.textContent = un > 9 ? '9+' : un; cb.style.display = un ? '' : 'none';
+      }
       const rc = document.getElementById('sum-recv'); if (rc) rc.textContent = receivedCount();
       const mc = document.getElementById('sum-match'); if (mc) mc.textContent = matchedCount();
     }
@@ -373,7 +379,7 @@
       const sent = crewLoggedIn() ? arrows.length : sentCount;
       document.getElementById('app-main').innerHTML = `
         <div class="home-hero">
-          <div class="home-hello">오늘도 좋은 인연,<br/>이어볼까요?${live ? '<span class="srv-live">서버 연동 중</span>' : ''}</div>
+          <div class="home-hello">오늘도 좋은 인연,<br/>이어볼까요?</div>
           <img class="hero-cupid" src="${AVATARS[serverCupidLevel() || 1]}" alt="큐피드 춘식이" />
         </div>
 

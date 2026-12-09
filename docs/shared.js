@@ -55,10 +55,11 @@ function mountShell(activeTab, opts = {}) {
   const BELL_SOFT = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.6 2H4.4L6 16.5z"/><path d="M10 21.2h4"/></svg>';
   const BELL_PIXEL = '<svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor"><path d="M7 1h2v1h2v1h1v5h1v2h1v2H2v-2h1V8h1V3h1V2h2V1zM6 13h4v1h-1v1H7v-1H6v-1z"/></svg>';
   // opts.chat: 알림(소식통) 옆에 주선자 채팅 바로가기 (안 읽은 메시지 수 표시)
-  const chatUnread = opts.chat ? (loadState('qup_bw_chats', []) || []).reduce((n, c) => n + ((c.flow && c.flow.unread) || 0), 0) : 0;
+  // 로그인(서버) 상태에서는 이 기기에 남은 샘플 채팅이 아니라 서버 기준으로 홈이 계산해 채운다
+  const chatUnread = opts.chat && !localStorage.getItem('qup_auth_token') ? (loadState('qup_bw_chats', []) || []).reduce((n, c) => n + ((c.flow && c.flow.unread) || 0), 0) : 0;
   const CHAT_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-3.9A8 8 0 1 1 20 12z"/><path d="M9 11.5h6M9 14.5h3.5"/></svg>';
   const chatBtn = opts.chat
-    ? `<button class="bell chat-btn" onclick="location.href='chat.html'" aria-label="주선자 채팅">${CHAT_ICON}${chatUnread ? `<span class="bell-badge">${chatUnread}</span>` : ''}</button>`
+    ? `<button class="bell chat-btn" onclick="location.href='chat.html'" aria-label="주선자 채팅">${CHAT_ICON}<span class="bell-badge" id="chat-badge" style="${chatUnread ? '' : 'display:none;'}">${chatUnread || 0}</span></button>`
     : '';
   const right = opts.bell
     ? `<span class="top-actions">${chatBtn}<button class="bell" onclick="onBellClick()" aria-label="소식통">
