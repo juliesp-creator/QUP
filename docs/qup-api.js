@@ -10,6 +10,21 @@
 //   await QupApi.deleteProfile(id)
 //   openAuthSheet(onDone)                    로그인 · 가입 시트
 //
+// 탐색 · 찜 · 화살 · 당사자 수락 (서버 스펙: millie.on 요청)
+//   프로필 응답: ownerId, owner{team,name,level}, mine, region(권역), status(화살로 계산)
+//                다른 크루 지인에는 intro · 비공개 종교/흡연/음주가 없고, 연락처는 누구에게도 내려 주지 않는다 (내 지인은 hasContact)
+//   await QupApi.likes()                         [{ myProfileId, targetProfileId, createdAt }]
+//   await QupApi.like(myProfileId, targetProfileId)      await QupApi.unlike(myProfileId, targetProfileId)
+//   await QupApi.sendArrow(fromProfileId, toProfileId, memo)   → arrow (CUPID_REVIEW)
+//   await QupApi.sentArrows()  await QupApi.receivedArrows()   → [arrow]
+//   await QupApi.reviewArrow(arrowId, ok)                       → arrow (WAITING | CUPID_DECLINED)
+//     arrow: { id, fromProfileId, toProfileId, from, to, fromDeleted, toDeleted, memo,
+//              status: CUPID_REVIEW | CUPID_DECLINED | WAITING | MATCHED | DECLINED | EXPIRED,
+//              result: '성사' | '미성사' | null, createdAt, reviewedAt, expiresAt, decidedAt }
+//   await QupApi.invite(token)                   당사자 링크(invite.html?t=토큰) 내용, 로그인 없음
+//   await QupApi.respondInvite(token, accept)    한 번만. 성사되면 남성 쪽 응답에 contact(여성 연락처)
+//   await QupApi.notifications()                 알림톡 대신 쌓아 둔 알림 (내 알림 + 내 지인에게 갈 수락 링크)
+//
 // 서버: Cloudflare Worker (저장소 밖 qup-photo-worker). 사내망에서는 workers.dev 가 막혀 있어
 //       휴대폰 데이터 등 사외망에서 써야 한다.
 // localStorage 키: qup_auth_token, qup_auth_user, (개발용) qup_photo_api
@@ -65,7 +80,25 @@ const QupApi = {
   async saveProfile(friend, id) {
     return (await (id ? this.req('PUT', `/api/profiles/${encodeURIComponent(id)}`, friend) : this.req('POST', '/api/profiles', friend))).profile;
   },
-  async deleteProfile(id) { await this.req('DELETE', `/api/profiles/${encodeURIComponent(id)}`); }
+  async deleteProfile(id) { await this.req('DELETE', `/api/profiles/${encodeURIComponent(id)}`); },
+
+  // 찜
+  async likes() { return (await this.req('GET', '/api/likes')).likes; },
+  async like(myProfileId, targetProfileId) { return (await this.req('POST', '/api/likes', { myProfileId, targetProfileId })).like; },
+  async unlike(myProfileId, targetProfileId) { await this.req('DELETE', `/api/likes/${encodeURIComponent(myProfileId)}/${encodeURIComponent(targetProfileId)}`); },
+
+  // 화살
+  async sendArrow(fromProfileId, toProfileId, memo) { return (await this.req('POST', '/api/arrows', { fromProfileId, toProfileId, memo: memo || '' })).arrow; },
+  async sentArrows() { return (await this.req('GET', '/api/arrows/sent')).arrows; },
+  async receivedArrows() { return (await this.req('GET', '/api/arrows/received')).arrows; },
+  async reviewArrow(id, ok) { return (await this.req('POST', `/api/arrows/${encodeURIComponent(id)}/review`, { ok: !!ok })).arrow; },
+
+  // 당사자 수락 (로그인 없음)
+  async invite(token) { return this.req('GET', `/api/invite/${encodeURIComponent(token)}`); },
+  async respondInvite(token, accept) { return this.req('POST', `/api/invite/${encodeURIComponent(token)}/respond`, { accept: !!accept }); },
+
+  // 알림 (알림톡 채널이 생기기 전까지 화면에서 확인)
+  async notifications() { return (await this.req('GET', '/api/notifications')).notifications; }
 };
 
 // ---------- 로그인 · 가입 시트 ----------

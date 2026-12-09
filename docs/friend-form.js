@@ -12,6 +12,9 @@
 // ============================================================
 
 const FF_MAX_PHOTOS = 3;
+// 나이는 출생년도로 받는다. 카드의 나이(age)는 올해 - 출생년도 (서버도 같은 식으로 해마다 다시 계산)
+const FF_THIS_YEAR = new Date().getFullYear();
+const ffAgeOf = (birthYear) => FF_THIS_YEAR - birthYear;
 // 사진 추천 서버 주소. 개발 중에는 localStorage 'qup_photo_api'로 바꿀 수 있다 (예: http://localhost:8787)
 const FF_PHOTO_API = typeof QUP_API !== 'undefined' ? QUP_API : loadState('qup_photo_api', 'https://qup-photo.qup-photo-worker.workers.dev');
 const FF_OPTIONS = {
@@ -95,9 +98,10 @@ function ensureFriendSheet() {
 
         <div class="ff-row">
           <div>
-            <span class="field-label ff-req">나이</span>
-            <input type="number" class="input" id="ff-age" min="19" max="60" inputmode="numeric" placeholder="예: 31" />
-            <div class="ff-err" data-ff-err="age"></div>
+            <span class="field-label ff-req">출생년도</span>
+            <input type="number" class="input" id="ff-birthYear" min="${FF_THIS_YEAR - 60}" max="${FF_THIS_YEAR - 19}" inputmode="numeric" placeholder="예: 1995" />
+            <div class="ff-hint" id="ff-age-hint" style="margin-top:4px;"></div>
+            <div class="ff-err" data-ff-err="birthYear"></div>
           </div>
           <div>
             <span class="field-label ff-req">키 (cm)</span>
@@ -141,6 +145,11 @@ function ensureFriendSheet() {
         <textarea class="input" id="ff-intro" maxlength="${FF_INTRO_MAX}" rows="7" placeholder="예: 대학 때부터 8년째 알고 지낸 친구예요. 약속 시간을 칼같이 지키고, 웃음 코드가 잘 맞아서 같이 있으면 편해요. 주말엔 한강에서 러닝하고 요리하는 걸 좋아해요."></textarea>
         <div class="ff-err" data-ff-err="intro"></div>
 
+        <span class="field-label">지인 연락처 (휴대폰)</span>
+        <div class="ff-hint">소개 의사 확인 알림톡을 보내고, 소개가 성사되면 상대에게 전하는 데 써요. 서버에만 저장되고 카드나 목록에는 보이지 않아요. 지인에게 먼저 동의를 받아 주세요.</div>
+        <input type="tel" class="input" id="ff-contact" maxlength="13" inputmode="numeric" autocomplete="off" placeholder="예: 010-1234-5678" />
+        <div class="ff-err" data-ff-err="contact"></div>
+
         <div class="ff-group">선택 정보</div>
         <span class="field-label">음주</span>
         <div class="ff-chips">${chips('drinking')}</div>
@@ -165,6 +174,7 @@ function ensureFriendSheet() {
   sheet.addEventListener('input', (e) => { if (e.target.id && e.target.id.startsWith('ff-')) ffSetError(e.target.id.slice(3), ''); });
   document.getElementById('ff-file').addEventListener('change', ffOnFiles);
   document.getElementById('ff-noaff').addEventListener('change', ffSyncAffiliation);
+  document.getElementById('ff-birthYear').addEventListener('input', ffSyncAgeHint);
 }
 
 // ---------- 열기 · 채우기 ----------
@@ -177,10 +187,15 @@ function openAddFriendSheet(id) {
 
   const val = (k, v) => { document.getElementById('ff-' + k).value = v ?? ''; };
   val('name', m?.name);
-  val('age', m?.age);
+  // 예전 프로필(나이만 있음)은 나이로 출생년도를 거꾸로 채운다
+  val('birthYear', m?.birthYear || (m?.age ? FF_THIS_YEAR - m.age : ''));
+  ffSyncAgeHint();
   val('height', m?.height);
   val('school', m?.school);
   val('job', m?.job);
+  // 연락처는 서버가 내려 주지 않는다. 등록돼 있으면 비워 두고 '바꿀 때만 입력'으로 안내
+  val('contact', '');
+  document.getElementById('ff-contact').placeholder = m?.hasContact ? '등록돼 있어요 (바꿀 때만 입력)' : '예: 010-1234-5678';
   const noAff = m?.affiliation === FF_NO_AFFILIATION;
   val('affiliation', noAff ? '' : m?.affiliation);
   document.getElementById('ff-noaff').checked = noAff;
@@ -204,6 +219,11 @@ function openAddFriendSheet(id) {
   ffRenderPhotos();
   document.getElementById('add-sheet').classList.add('open');
   document.getElementById('add-sheet-body').scrollTop = 0;
+}
+
+function ffSyncAgeHint() {
+  const y = Number(document.getElementById('ff-birthYear').value);
+  document.getElementById('ff-age-hint').textContent = y >= 1900 && y <= FF_THIS_YEAR ? `올해 ${ffAgeOf(y)}세` : '';
 }
 
 // '소속없음'을 체크하면 회사/팀 칸을 비우고 막는다
@@ -491,12 +511,13 @@ async function submitNewFriend() {
   if (ffSaving) return;
   const v = (k) => document.getElementById('ff-' + k).value.trim();
   const hobbies = v('hobbies').split(/[,，]/).map((s) => s.trim()).filter(Boolean);
-  const age = Number(v('age')), height = Number(v('height'));
+  const birthYear = Number(v('birthYear')), height = Number(v('height'));
+  const age = ffAgeOf(birthYear);
   const errors = {};
   if (!ffPhotos.length) errors.photos = '사진을 1장 이상 올려 주세요.';
   if (!v('name')) errors.name = '별명이나 이니셜을 적어 주세요.';
   if (!ffChoice.gender) errors.gender = '성별을 골라 주세요.';
-  if (!(age >= 19 && age <= 60)) errors.age = '19~60 사이로 적어 주세요.';
+  if (!/^\d{4}$/.test(v('birthYear')) || !(age >= 19 && age <= 60)) errors.birthYear = `${FF_THIS_YEAR - 60}~${FF_THIS_YEAR - 19}년생까지 등록할 수 있어요.`;
   if (!(height >= 140 && height <= 210)) errors.height = '140~210 사이로 적어 주세요.';
   if (!v('school')) errors.school = '학교를 적어 주세요.';
   if (!v('job')) errors.job = '직업을 적어 주세요.';
@@ -508,6 +529,8 @@ async function submitNewFriend() {
   if (!v('idealType')) errors.idealType = '이상형을 적어 주세요.';
   if (!ffChoice.relation) errors.relation = '이 지인과의 관계를 골라 주세요.';
   if (!v('intro')) errors.intro = '소개글을 적어 주세요.';
+  const contact = v('contact').replace(/\D/g, '');
+  if (contact && !/^01[016789]\d{7,8}$/.test(contact)) errors.contact = '휴대폰 번호를 확인해 주세요. 예: 010-1234-5678';
 
   document.querySelectorAll('[data-ff-err]').forEach((el) => { el.textContent = errors[el.dataset.ffErr] || ''; });
   const first = Object.keys(errors)[0];
@@ -540,7 +563,7 @@ async function submitNewFriend() {
   const friend = {
     id: prev ? prev.id : 'm_' + Date.now(),
     status: prev ? prev.status : '탐색 중',
-    name: v('name'), gender: ffChoice.gender, age, height,
+    name: v('name'), gender: ffChoice.gender, birthYear, age, height,
     school: v('school'), job: v('job'), affiliation: noAff ? FF_NO_AFFILIATION : v('affiliation'), residence: v('residence'), hobbies,
     idealType: v('idealType'), photos,
     relation: ffChoice.relation, intro,                       // 관계 · 소개글 원문 (공통 데이터에 추가 요청 필드)
@@ -559,7 +582,8 @@ async function submitNewFriend() {
     btn.disabled = true;
     btn.textContent = '서버에 저장하는 중...';
     try {
-      saved = await QupApi.saveProfile(friend, prev ? prev.id : null);
+      // 연락처는 서버로만 보내고, 이 기기(localStorage)에는 남기지 않는다
+      saved = await QupApi.saveProfile(contact ? { ...friend, contact } : friend, prev ? prev.id : null);
     } catch (e) {
       showToast('저장하지 못했어요');
       ffSetError('photos', '');
