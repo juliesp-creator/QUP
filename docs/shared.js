@@ -35,7 +35,7 @@ const TABS = [
     softIcon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.8 20c0-3.5 2.8-5.8 6.2-5.8s6.2 2.3 6.2 5.8"/><circle cx="17.2" cy="9.5" r="2.6"/><path d="M17.4 14.4c2.5.1 4 1.9 4 4.6"/></svg>' }
 ];
 
-// 알림 아이콘을 눌렀을 때 동작 (기본: 채팅으로 이동). 홈(index.html)에서 같은 이름의 함수로 덮어쓴다.
+// 알림 아이콘(소식통)을 눌렀을 때 동작 (기본: 채팅으로 이동). 홈(index.html)에서 같은 이름의 함수로 덮어쓴다.
 function onBellClick() { location.href = 'chat.html'; }
 
 // opts.bell = true 이면 상단 오른쪽에 알림 아이콘(도착한 화살) 표시 → chat.html
@@ -54,11 +54,17 @@ function mountShell(activeTab, opts = {}) {
 
   const BELL_SOFT = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.6 2H4.4L6 16.5z"/><path d="M10 21.2h4"/></svg>';
   const BELL_PIXEL = '<svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor"><path d="M7 1h2v1h2v1h1v5h1v2h1v2H2v-2h1V8h1V3h1V2h2V1zM6 13h4v1h-1v1H7v-1H6v-1z"/></svg>';
+  // opts.chat: 알림(소식통) 옆에 주선자 채팅 바로가기 (안 읽은 메시지 수 표시)
+  const chatUnread = opts.chat ? (loadState('qup_bw_chats', []) || []).reduce((n, c) => n + ((c.flow && c.flow.unread) || 0), 0) : 0;
+  const CHAT_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-3.9A8 8 0 1 1 20 12z"/><path d="M9 11.5h6M9 14.5h3.5"/></svg>';
+  const chatBtn = opts.chat
+    ? `<button class="bell chat-btn" onclick="location.href='chat.html'" aria-label="주선자 채팅">${CHAT_ICON}${chatUnread ? `<span class="bell-badge">${chatUnread}</span>` : ''}</button>`
+    : '';
   const right = opts.bell
-    ? `<button class="bell" onclick="onBellClick()" aria-label="도착한 화살">
+    ? `<span class="top-actions">${chatBtn}<button class="bell" onclick="onBellClick()" aria-label="소식통">
          ${opts.soft ? BELL_SOFT : BELL_PIXEL}
-         <span class="bell-badge">${ARROWS_RECEIVED}</span>
-       </button>`
+         <span class="bell-badge" id="bell-badge">${ARROWS_RECEIVED}</span>
+       </button></span>`
     : '<span class="crew-pill">크루 인증 ON</span>';
   // opts.mascot: 앱 이름 옆에 춘식이 / opts.soft: 부드러운 테마(soft.css) 사용
   const logo = `<span class="brand-logo">Qup${opts.mascot ? '<img class="brand-mascot" src="chunsik-head.png" alt="춘식이" />' : ''}</span>`;

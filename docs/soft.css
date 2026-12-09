@@ -39,6 +39,7 @@ body.soft .crew-pill { font-family: var(--font-body); font-size: 13px; font-weig
 
 /* 알림 아이콘 */
 body.soft .bell { width: 44px; height: 44px; border: none; border-radius: 50%; background: var(--sub); box-shadow: none; }
+body.soft .top-actions { display: flex; align-items: center; gap: 10px; }
 body.soft .bell:active { transform: scale(0.94); box-shadow: none; }
 body.soft .bell-badge { top: -2px; right: -2px; background: #F2705A; border: 2px solid #FFFCF4; font-family: var(--font-body); font-weight: 700; min-width: 20px; height: 20px; }
 

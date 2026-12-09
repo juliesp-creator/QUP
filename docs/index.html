@@ -51,6 +51,21 @@
     body.soft .pair-person .own { margin-top: 6px; font-size: 12.5px; color: #8A7358; line-height: 1.3; word-break: keep-all; }
     body.soft .pair-person .nm { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
     body.soft .pair-person .ds { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+    body.soft .fab { position: fixed; z-index: 40; bottom: calc(92px + env(safe-area-inset-bottom)); right: max(16px, calc(50% - 224px)); display: flex; align-items: center; gap: 6px; padding: 14px 20px 14px 16px; border-radius: 999px; background: var(--accent); color: var(--ink, #3A2616); border: 1.5px solid #4A3220; font-family: var(--font-display, inherit); font-size: 17px; cursor: pointer; box-shadow: 0 8px 18px rgba(74, 50, 32, 0.22); }
+    body.soft .fab:active { transform: scale(0.97); background: #F3B91F; }
+    body.soft .news-sub { font-size: 14px; color: var(--muted); margin: -4px 0 12px; }
+    body.soft .news-item { display: flex; gap: 12px; padding: 14px; margin-bottom: 10px; border-radius: 18px; background: #FFFCF4; border: 1.5px solid #E4D2A8; }
+    body.soft .news-item.unread { background: #FFF3D4; border-color: #4A3220; }
+    body.soft .news-ico { flex: 0 0 42px; height: 42px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: #EFE2C4; color: #4A3220; }
+    body.soft .news-item.arrow .news-ico { background: #FFE08A; }
+    body.soft .news-item.like .news-ico { background: #FBD3C8; color: #C7442F; }
+    body.soft .news-item.match .news-ico { background: #D9E8B8; color: #4F7A1F; }
+    body.soft .news-body { flex: 1; min-width: 0; }
+    body.soft .news-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    body.soft .news-kind { font-size: 13px; font-weight: 800; color: #4A3220; }
+    body.soft .news-time { font-size: 12.5px; color: var(--muted); }
+    body.soft .news-dot { width: 8px; height: 8px; border-radius: 50%; background: #F2705A; margin-left: auto; }
+    body.soft .news-text { font-size: 15px; line-height: 1.5; margin-bottom: 8px; word-break: keep-all; }
     body.soft .pair-person.other { cursor: pointer; }
     body.soft .pair-person.other:active { background: #F3E6C6; }
     body.soft .pair-person .see { margin-top: 8px; font-size: 13px; font-weight: 700; color: #4A3220; }
@@ -110,7 +125,7 @@
   <script src="arrow.js"></script>
   <script>
     // soft: 부드러운 테마 / mascot: 앱 이름 옆 춘식이 / bell: 받은 화살 알림 아이콘
-    mountShell('home', { bell: true, soft: true, mascot: true });
+    mountShell('home', { bell: true, chat: true, soft: true, mascot: true });
 
     const plain = (n) => String(n || '').replace(' (가명)', '');
 
@@ -161,29 +176,148 @@
       return '';
     }
 
-    // --- 받은 화살 (알림 아이콘): shared.js의 onBellClick을 홈에서 덮어쓴다 ---
-    function onBellClick() { openNotices(); }
-    function openNotices() {
-      if (!document.getElementById('notice-sheet')) {
+    // --- 소식통 (알림 아이콘) ---
+    // 내 등록 지인에게 화살·찜이 오거나 성사되면 여기에 쌓이고, 새 소식은 토스트로도 알려 준다.
+    // 서버 연동 상태: QupApi.notifications() + 받은·쏜 화살(성사 여부) / 로그인 전: 샘플 소식.
+    const NEWS_KINDS = {
+      arrow: { label: '화살', icon: '<path d="M5 19L19 5M19 5h-7M19 5v7"/><path d="M5 19l-1.5 1.5"/>' },
+      like:  { label: '찜',   icon: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>' },
+      match: { label: '성사', icon: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>' },
+      etc:   { label: '소식', icon: '<path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15L6 16.5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>' }
+    };
+    let news = [];          // 최신순 소식 [{key, kind, text, ts, to}]
+    let newsFilter = 'all';
+    let newsFirstSync = true;
+    const NEWS_STATE = () => millieKey('qup_news_state');   // { read: [key], toasted: [key] } (계정별)
+    const newsState = () => { const v = loadState(NEWS_STATE(), null); return v && v.read ? v : { read: [], toasted: [] }; };
+    const saveNewsState = (st) => saveState(NEWS_STATE(), { read: st.read.slice(-300), toasted: st.toasted.slice(-300) });
+
+    const relTime = (ts) => {
+      const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+      if (m < 1) return '방금';
+      if (m < 60) return m + '분 전';
+      if (m < 1440) return Math.floor(m / 60) + '시간 전';
+      return Math.floor(m / 1440) + '일 전';
+    };
+    const kindOfNotice = (k) => /like/i.test(k) ? 'like' : /match/i.test(k) ? 'match' : /arrow/i.test(k) ? 'arrow' : 'etc';
+
+    function sampleNews() {
+      const now = Date.now();
+      return [
+        { key: 's:a1', kind: 'arrow', text: `${plain(INCOMING_ARROWS[0].fromCrew)}가 내 지인 ${plain(INCOMING_ARROWS[0].forFriend)}에게 ${plain(INCOMING_ARROWS[0].candidate)}님을 소개했어요`, ts: now - 10 * 60000, to: 'likes.html?tab=received' },
+        { key: 's:l1', kind: 'like',  text: `${plain(INCOMING_ARROWS[1].fromCrew)}가 내 지인 ${plain(INCOMING_ARROWS[1].forFriend)}을 찜했어요`, ts: now - 40 * 60000, to: 'my.html' },
+        { key: 's:a2', kind: 'arrow', text: `${plain(INCOMING_ARROWS[1].fromCrew)}가 내 지인 ${plain(INCOMING_ARROWS[1].forFriend)}에게 ${plain(INCOMING_ARROWS[1].candidate)}님을 소개했어요`, ts: now - 60 * 60000, to: 'likes.html?tab=received' },
+        { key: 's:m1', kind: 'match', text: '지난주 소개가 성사됐어요. 두 분이 서로 수락했어요', ts: now - 26 * 3600000, to: 'chat.html' }
+      ];
+    }
+
+    // 서버 알림 + 화살 상태에서 소식 목록을 만든다
+    function buildNews(notices) {
+      const out = [], arrowIds = new Set();
+      (notices || []).filter(n => !n.audience || n.audience === 'crew').forEach(n => {
+        const kind = kindOfNotice(n.kind || '');
+        if (n.arrowId) arrowIds.add(String(n.arrowId));
+        out.push({ key: 'n:' + n.id, kind, text: n.message || '새 소식이 있어요', ts: Number(n.createdAt) || Date.now(),
+          to: kind === 'arrow' ? 'likes.html?tab=received' : kind === 'match' ? 'chat.html' : kind === 'like' ? 'my.html' : '' });
+      });
+      receivedArrows.forEach(a => {
+        if (arrowIds.has(a.id) || a.fromDeleted) return;
+        if (a.status === 'MATCHED') return;
+        out.push({ key: 'a:' + a.id, kind: 'arrow', ts: Date.parse(a.createdAt) || Date.now(), to: 'likes.html?tab=received',
+          text: `${a.fromCrew || '다른 크루'}가 내 지인 ${plain(a.toName)}에게 ${plain(a.fromName)}님을 소개했어요` });
+      });
+      [...arrows, ...receivedArrows].filter(a => a.status === 'MATCHED').forEach(a => {
+        out.push({ key: 'm:' + a.id, kind: 'match', ts: Date.parse(a.createdAt) || Date.now(), to: 'chat.html',
+          text: `${plain(a.fromName || '내 지인')}님과 ${plain(a.toName || '상대')}님이 서로 수락했어요. 성사!` });
+      });
+      return out.sort((x, y) => y.ts - x.ts);
+    }
+
+    function unreadNews() { const r = new Set(newsState().read); return news.filter(n => !r.has(n.key)); }
+    function matchedCount() { return crewLoggedIn() ? news.filter(n => n.kind === 'match').length : MATCHED_COUNT; }
+    function receivedCount() { return crewLoggedIn() ? receivedArrows.length : ARROWS_RECEIVED; }
+
+    function updateNewsBadge() {
+      const b = document.getElementById('bell-badge'); if (!b) return;
+      const n = unreadNews().length;
+      b.textContent = n > 9 ? '9+' : n; b.style.display = n ? '' : 'none';
+      const rc = document.getElementById('sum-recv'); if (rc) rc.textContent = receivedCount();
+      const mc = document.getElementById('sum-match'); if (mc) mc.textContent = matchedCount();
+    }
+
+    // 새 소식 토스트 (여러 개면 차례로)
+    let toastQ = [], toastBusy = false;
+    function queueToast(msg) { toastQ.push(msg); if (!toastBusy) nextToast(); }
+    function nextToast() {
+      const m = toastQ.shift(); if (!m) { toastBusy = false; return; }
+      toastBusy = true; showToast(m); setTimeout(nextToast, 2700);
+    }
+    function toastNewNews() {
+      if (!crewLoggedIn()) return;            // 샘플 소식은 토스트로 알리지 않는다
+      const st = newsState(), done = new Set(st.toasted);
+      const fresh = unreadNews().filter(n => !done.has(n.key));
+      if (!fresh.length) return;
+      if (newsFirstSync && fresh.length > 2) queueToast(`새 소식 ${fresh.length}건이 도착했어요`);
+      else fresh.slice().reverse().forEach(n => {
+        const msg = n.kind === 'match' ? '성사됐어요! 축하해요' : n.kind === 'like' ? '내 지인이 찜을 받았어요' : n.kind === 'arrow' ? '내 지인에게 화살이 도착했어요' : '새 소식이 도착했어요';
+        queueToast(msg);
+      });
+      fresh.forEach(n => st.toasted.push(n.key)); saveNewsState(st);
+    }
+
+    // 서버에서 소식 새로고침 (홈이 열려 있는 동안 주기적으로)
+    async function newsSync() {
+      if (crewLoggedIn() && typeof QupApi !== 'undefined' && QupApi.loggedIn) {
+        try {
+          const [notices] = await Promise.all([QupApi.notifications().catch(() => []), refreshArrows().catch(() => false)]);
+          news = buildNews(notices);
+        } catch (e) { /* 서버에 못 닿으면 직전 소식을 그대로 둔다 */ }
+      } else {
+        news = sampleNews();
+      }
+      updateNewsBadge(); toastNewNews(); newsFirstSync = false;
+      if (document.getElementById('news-sheet')?.classList.contains('open')) renderNewsList(true);
+    }
+
+    function renderNewsList(keepUnread) {
+      const r = new Set(newsState().read);
+      const list = news.filter(n => newsFilter === 'all' || n.kind === newsFilter);
+      document.getElementById('news-chips').innerHTML = [['all', '전체'], ['arrow', '화살'], ['like', '찜'], ['match', '성사']]
+        .map(([k, l]) => `<button class="chip ${newsFilter === k ? 'active' : ''}" onclick="newsFilter='${k}'; renderNewsList(true)">${l}</button>`).join('');
+      document.getElementById('news-list').innerHTML = list.length ? list.map(n => {
+        const K = NEWS_KINDS[n.kind];
+        const unread = (keepUnread ? window._newsUnreadAtOpen : new Set()).has(n.key);
+        return `
+          <div class="news-item ${n.kind} ${unread ? 'unread' : ''}">
+            <div class="news-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${K.icon}</svg></div>
+            <div class="news-body">
+              <div class="news-top"><span class="news-kind">${K.label}</span><span class="news-time">${relTime(n.ts)}</span>${unread ? '<i class="news-dot" aria-label="새 소식"></i>' : ''}</div>
+              <div class="news-text">${escHtml(n.text)}</div>
+              ${n.to ? `<button class="btn btn-sm" onclick="location.href='${n.to}'">${n.kind === 'match' ? '채팅 열기' : n.kind === 'arrow' ? '화살 확인하기' : '내 지인 보기'}</button>` : ''}
+            </div>
+          </div>`;
+      }).join('') : '<div class="notice-empty">아직 새 소식이 없어요</div>';
+    }
+
+    function onBellClick() { openNews(); }
+    function openNews(filter) {
+      if (!document.getElementById('news-sheet')) {
         document.body.insertAdjacentHTML('beforeend', `
-          <div class="sheet-backdrop" id="notice-sheet" onclick="if(event.target===this) closeSheet('notice-sheet')">
-            <div class="sheet">
-              <div class="sheet-title"><span>받은 화살</span><button class="close-btn" onclick="closeSheet('notice-sheet')">✕</button></div>
-              <div id="notice-list"></div>
+          <div class="sheet-backdrop" id="news-sheet" onclick="if(event.target===this) closeSheet('news-sheet')">
+            <div class="sheet" role="dialog" aria-modal="true" aria-label="소식통">
+              <div class="sheet-title"><span>소식통</span><button class="close-btn" onclick="closeSheet('news-sheet')" aria-label="닫기">✕</button></div>
+              <div class="news-sub">${crewLoggedIn() ? '내 등록 지인에게 화살·찜이 오거나 성사되면 알려 드려요' : '샘플 소식이에요. 로그인하면 내 지인 소식이 와요'}</div>
+              <div class="filter-row" id="news-chips" style="margin-bottom:12px;"></div>
+              <div id="news-list"></div>
             </div>
           </div>`);
       }
-      document.getElementById('notice-list').innerHTML = INCOMING_ARROWS.length
-        ? INCOMING_ARROWS.map(a => `
-          <div class="notice-item">
-            <div class="top"><span class="from">${a.fromCrew}</span><span class="time">${a.time}</span></div>
-            <div class="pair">${plain(a.candidate)} <span class="shot">→</span> ${plain(a.forFriend)}</div>
-            <div class="pair-note">${plain(a.candidate)}님을 내 지인 ${plain(a.forFriend)}님께 쐈어요</div>
-            <div class="memo">${a.memo}</div>
-            <button class="btn btn-dark btn-block" onclick="location.href='chat.html'">채팅 열기</button>
-          </div>`).join('')
-        : '<div class="notice-empty">아직 받은 화살이 없어요</div>';
-      document.getElementById('notice-sheet').classList.add('open');
+      newsFilter = filter || 'all';
+      window._newsUnreadAtOpen = new Set(unreadNews().map(n => n.key));   // 이번에 처음 보는 소식에 점 표시
+      renderNewsList(true);
+      document.getElementById('news-sheet').classList.add('open');
+      const st = newsState(); news.forEach(n => { if (!st.read.includes(n.key)) st.read.push(n.key); }); saveNewsState(st);
+      updateNewsBadge();
     }
 
     // --- 추천 상대 소개 카드 (추천 카드의 상대 박스를 누르면 열린다) ---
@@ -242,8 +376,8 @@
 
         <div class="summary">
           <div class="sum-item" onclick="location.href='likes.html'"><b>${sent}</b><span>쏜 화살</span></div>
-          <div class="sum-item" onclick="onBellClick()"><b>${ARROWS_RECEIVED}</b><span>받은 화살</span></div>
-          <div class="sum-item" onclick="location.href='my.html'"><b>${MATCHED_COUNT}</b><span>성사</span></div>
+          <div class="sum-item" onclick="openNews('arrow')"><b id="sum-recv">${receivedCount()}</b><span>받은 화살</span></div>
+          <div class="sum-item" onclick="openNews('match')"><b id="sum-match">${matchedCount()}</b><span>성사</span></div>
         </div>
 
         ${serverNoteHtml()}
@@ -299,8 +433,18 @@
         }).join('') : `<div class="empty-state" style="padding:28px 16px; color:var(--muted);">${!myFriends.length ? '내 지인을 먼저 등록해 주세요<br/><span class="link-btn" onclick="location.href=\'my.html\'">내 지인 등록하러 가기 &gt;</span>' : homeSync === 'loading' ? '추천을 찾는 중이에요…' : '지금 추천할 조합이 없어요<br/>새 프로필이 올라오면 알려 드릴게요'}</div>`}`;
     }
 
+    // 지인 등록 플로팅 버튼 → 내 지인 탭의 등록 시트
+    document.body.insertAdjacentHTML('beforeend', `
+      <button class="fab" onclick="location.href='my.html?add=1'" aria-label="내 지인 등록하기">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span>지인 등록</span>
+      </button>`);
+
     renderPage();
-    syncServer();
+    newsSync();
+    syncServer().then(newsSync);
+    setInterval(() => { if (!document.hidden) newsSync(); }, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) newsSync(); });
   </script>
 </body>
 </html>

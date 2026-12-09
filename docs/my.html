@@ -202,6 +202,11 @@
     }
     renderPage();
     syncFromServer();
+    // 홈의 [지인 등록] 플로팅 버튼에서 넘어오면 등록 시트를 바로 연다
+    if (new URLSearchParams(location.search).get('add') === '1') {
+      history.replaceState(null, '', location.pathname);
+      setTimeout(() => openAddFriendSheet(), 120);
+    }
   </script>
 </body>
 </html>
