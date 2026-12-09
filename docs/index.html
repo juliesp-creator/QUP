@@ -408,7 +408,7 @@
           ${cands.length ? cands.slice(0, 6).map((c, i) => {
             const p = profileOf(c);
             return `
-            <div class="mini-card" onclick="location.href='feed.html'">
+            <div class="mini-card" role="button" tabindex="0" aria-label="${plain(p.name)}님 상세 보기" onclick="openMiniDetail('${c.id}')" onkeydown="if(event.key==='Enter')this.click()">
               <div class="mini-top">
                 <div class="av">${profilePhotoHtml(p, plain(p.name))}</div>
                 <div style="min-width:0;">
@@ -449,6 +449,12 @@
               <button class="btn btn-dark btn-block" onclick="shootPair('${pr.friendId}','${pr.candId}')">화살 쏘기</button>
             </div>`;
         }).join('') : `<div class="empty-state" style="padding:28px 16px; color:var(--muted);">${!myFriends.length ? '내 지인을 먼저 등록해 주세요<br/><span class="link-btn" onclick="location.href=\'my.html\'">내 지인 등록하러 가기 &gt;</span>' : homeSync === 'loading' ? '추천을 찾는 중이에요…' : '지금 추천할 조합이 없어요<br/>새 프로필이 올라오면 알려 드릴게요'}</div>`}`;
+    }
+
+    // 새로 올라온 프로필 카드 → 탐색 목록이 아니라 그 지인의 상세 카드 시트를 바로 연다
+    function openMiniDetail(id) {
+      const raw = candidates().find(x => String(x.id) === String(id));
+      if (raw && typeof openProfileDetail === 'function') openProfileDetail(raw); else location.href = 'feed.html';
     }
 
     // 지인 등록 플로팅 버튼 → 내 지인 탭의 등록 시트
