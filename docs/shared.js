@@ -63,7 +63,7 @@ function mountShell(activeTab, opts = {}) {
   const right = opts.bell
     ? `<span class="top-actions">${chatBtn}<button class="bell" onclick="onBellClick()" aria-label="소식통">
          ${opts.soft ? BELL_SOFT : BELL_PIXEL}
-         <span class="bell-badge" id="bell-badge">${ARROWS_RECEIVED}</span>
+         <span class="bell-badge" id="bell-badge" style="display:none;">0</span>
        </button></span>`
     : '<span class="crew-pill">크루 인증 ON</span>';
   // opts.mascot: 앱 이름 옆에 춘식이 / opts.soft: 부드러운 테마(soft.css) 사용

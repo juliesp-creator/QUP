@@ -263,3 +263,160 @@ body.soft .friend-actions .btn-sm[onclick*="chat.html"] { grid-column: 1 / -1; b
 
 /* 본문 안의 기본 링크(파란 밑줄) 정리 */
 body.soft main a:not(.btn):not(.section-sub):not(.card-title) { color: #4A3220; font-weight: 700; text-decoration: underline; text-decoration-color: #DCC48F; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* ============================================================
+   글래스모피즘 테마 (최종 로고 기준)
+   라벤더·페리윈클·핑크가 번지는 배경 위에 흐림 유리 카드, 흰 테두리와 윗면 하이라이트,
+   바이올렛 젤리 버튼. 유리는 카드·탭바·시트에만 쓰고 글자는 진한 인디고로 대비를 확보.
+   앞의 크레용 톤 위에 덮어쓴다 (큼직한 글씨·구조는 그대로).
+   ============================================================ */
+html body.soft {
+  --bg: #EFEAFF;
+  --surface: rgba(255, 255, 255, 0.55);
+  --sub: rgba(255, 255, 255, 0.6);
+  --text: #2A2650;
+  --ink: #2A2650;
+  --muted: #6E6A98;
+  --line: rgba(255, 255, 255, 0.85);
+  --soft-line: rgba(255, 255, 255, 0.7);
+  --accent: #7C6CF0;          /* 바이올렛 젤리 */
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(124, 108, 240, 0.16);
+  --btn-dark: #2A2650;
+  --coral: #FF6E9A;
+  --pink: #FF9DB9;
+  --glass: rgba(255, 255, 255, 0.5);
+  --glass-strong: rgba(255, 255, 255, 0.72);
+  --glass-edge: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 12px 30px rgba(110, 90, 200, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --jelly: linear-gradient(135deg, #7A66F5 0%, #A184FF 55%, #C28BFF 100%);
+  --jelly-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 rgba(70, 40, 170, 0.22), 0 8px 18px rgba(124, 108, 240, 0.38);
+  --shadow-soft: 0 12px 30px rgba(110, 90, 200, 0.16);
+  background: #E9E3FF;
+}
+html { background: #E9E3FF; }
+
+/* 바탕: 번지는 그라데이션 */
+html body.soft .app-shell {
+  background-color: #EFEAFF;
+  background-image:
+    radial-gradient(420px 360px at 0% 0%, #C9BFFF 0%, transparent 70%),
+    radial-gradient(460px 420px at 100% 24%, #A9CCFF 0%, transparent 70%),
+    radial-gradient(480px 460px at 10% 100%, #FFC3DE 0%, transparent 70%),
+    linear-gradient(170deg, #EFEAFF, #E6EEFF 55%, #FEEAF4);
+  background-attachment: local, local, local, local;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6), 0 14px 50px rgba(90, 70, 190, 0.22);
+}
+html body.soft .top-bar { background: rgba(240, 235, 255, 0.55); border-bottom: 1.5px solid rgba(255, 255, 255, 0.75); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); }
+html body.soft .brand-wordmark { height: 40px; }
+
+/* 유리 카드 */
+html body.soft .pixel-card, html body.soft .mini-card, html body.soft .hero-card, html body.soft .lv-card, html body.soft .pair-card, html body.soft .notice-item, html body.soft .contact-box, html body.soft .phone {
+  background: var(--glass); border: 1.5px solid var(--glass-edge); box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
+}
+html body.soft .empty-state { border: 1.5px dashed rgba(124, 108, 240, 0.4); background: rgba(255, 255, 255, 0.4); }
+html body.soft .pixel-avatar { background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 1px 0 #fff; }
+html body.soft .avatar-tag, html body.soft .av .lv { background: var(--jelly); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+html body.soft .quote-box { background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(255, 255, 255, 0.85); }
+html body.soft .pair-person { background: rgba(255, 255, 255, 0.55); border: 1.5px solid rgba(255, 255, 255, 0.85); }
+html body.soft .pair-person.mine { background: linear-gradient(160deg, rgba(150, 128, 255, 0.28), rgba(255, 157, 185, 0.22)); border-color: #fff; box-shadow: 0 6px 14px rgba(124, 108, 240, 0.18); }
+html body.soft .pair-person .who { background: rgba(255, 255, 255, 0.8); color: var(--muted); }
+html body.soft .pair-person .who.mine { background: var(--jelly); color: #fff; }
+html body.soft .pair-person .own, html body.soft .pair-person .see { color: var(--muted); }
+html body.soft .pair-person.other:active { background: rgba(255, 255, 255, 0.85); }
+html body.soft .pair-mid { color: #7C6CF0; }
+html body.soft .pair-break, html body.soft .srv-note, html body.soft .notice, html body.soft .share-preview, html body.soft .confirm-box { background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.85); }
+html body.soft .srv-note > span { color: var(--text); }
+html body.soft .srv-note.err { background: rgba(255, 157, 185, 0.28); }
+html body.soft .brk-bar { background: rgba(124, 108, 240, 0.14); }
+html body.soft .brk-bar i, html body.soft .lv-bar > i { background: linear-gradient(90deg, #7A66F5, #FF9DB9); }
+html body.soft .lv-bar { background: rgba(124, 108, 240, 0.14); }
+html body.soft .brk-bonus { border-top-color: rgba(124, 108, 240, 0.3); }
+html body.soft .srv-live, html body.soft .home-hello .srv-live { background: rgba(89, 210, 176, 0.25); color: #167A5E; }
+html body.soft .reason { background: rgba(255, 255, 255, 0.7); color: #5B4FD0; border: 1px solid rgba(255, 255, 255, 0.9); }
+html body.soft .vt-co { background: rgba(124, 108, 240, 0.16); color: #5B4FD0; }
+html body.soft .vt-who b { color: var(--text); }
+html body.soft .notice-item .pair .shot { color: #FF6E9A; }
+html body.soft .notice-item .time, html body.soft .notice-item .memo { color: var(--muted); }
+html body.soft .photo-empty { background: linear-gradient(160deg, #D9D0FF, #F8CFE3 70%, #FFE4D0); color: rgba(255, 255, 255, 0.85); }
+html body.soft .card-photo { background-color: #D9D0FF; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.8); }
+html body.soft .photo-box { background: rgba(255, 255, 255, 0.6); }
+html body.soft .photo-count { background: rgba(42, 38, 80, 0.6); backdrop-filter: blur(6px); }
+
+/* 제목: 크레용 밑줄 → 연보라 형광 밑줄 */
+html body.soft .section-title { background: linear-gradient(transparent 62%, rgba(161, 132, 255, 0.35) 62%); }
+html body.soft .brand-logo, html body.soft .home-hello, html body.soft .section-title, html body.soft .sheet-title { color: var(--ink); }
+
+/* 배지·칩 */
+html body.soft .pixel-badge { background: rgba(255, 255, 255, 0.7); color: var(--muted); border: 1px solid rgba(255, 255, 255, 0.9); }
+html body.soft .pixel-badge.gray { background: rgba(255, 255, 255, 0.7); color: var(--muted); }
+html body.soft .pixel-badge.dark { background: var(--jelly); color: #fff; border: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+html body.soft .photo-badges .pixel-badge:not(.dark) { background: rgba(255, 255, 255, 0.82); color: var(--text); backdrop-filter: blur(8px); }
+html body.soft .tag { background: rgba(255, 255, 255, 0.65); color: #5B4FD0; border: 1px solid rgba(255, 255, 255, 0.9); }
+html body.soft .chip { background: rgba(255, 255, 255, 0.6); color: var(--muted); border: 1.5px solid rgba(255, 255, 255, 0.85); box-shadow: inset 0 1px 0 #fff; }
+html body.soft .chip.active { background: var(--jelly); color: #fff; border-color: transparent; box-shadow: var(--jelly-shadow); }
+
+/* 버튼: 보조 = 유리, 주요 = 바이올렛 젤리 */
+html body.soft .btn { background: rgba(255, 255, 255, 0.65); border: 1.5px solid rgba(255, 255, 255, 0.9); color: var(--ink); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.9), 0 6px 14px rgba(110, 90, 200, 0.14); backdrop-filter: blur(10px); }
+html body.soft .btn:active { background: rgba(255, 255, 255, 0.9); box-shadow: inset 0 2px 0 #fff; }
+html body.soft .btn-dark { background: var(--jelly); border: none; color: #fff; text-shadow: 0 1px 1px rgba(60, 30, 150, 0.35); box-shadow: var(--jelly-shadow); backdrop-filter: none; }
+html body.soft .btn-dark:active { background: linear-gradient(135deg, #6A55E8, #9272F5); box-shadow: inset 0 3px 6px rgba(50, 20, 140, 0.3); }
+html body.soft .btn-liked { background: linear-gradient(135deg, #FFC0D2, #FF9DB9); color: #fff; border: none; text-shadow: 0 1px 1px rgba(190, 50, 100, 0.35); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 6px 14px rgba(255, 110, 154, 0.3); }
+html body.soft .pixel-card > button[onclick^="openCardDetail"] { background: rgba(255, 255, 255, 0.45); border: 1.5px solid rgba(255, 255, 255, 0.9); color: var(--muted); }
+html body.soft .pixel-card > button[onclick^="openCardDetail"]:active { background: rgba(255, 255, 255, 0.85); }
+html body.soft .friend-actions .btn-sm[onclick*="chat.html"] { background: rgba(124, 108, 240, 0.18); border-color: #fff; color: #4B3FC4; }
+html body.soft .link-btn { color: var(--muted); }
+html body.soft .close-btn { background: rgba(255, 255, 255, 0.8); border: 1.5px solid #fff; color: var(--ink); box-shadow: inset 0 1px 0 #fff, 0 3px 8px rgba(110, 90, 200, 0.18); }
+
+/* 둥둥 뜨는 지인 등록 버튼 */
+html body.soft .fab { background: linear-gradient(135deg, #FF8FB0, #B28BFF); color: #fff; border: none; text-shadow: 0 1px 1px rgba(120, 30, 120, 0.35); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 10px 22px rgba(200, 110, 200, 0.45); }
+html body.soft .fab:active { background: linear-gradient(135deg, #F27FA3, #A27AF5); }
+
+/* 상단 알림·채팅 버튼 */
+html body.soft .bell, html body.soft .crew-pill { background: rgba(255, 255, 255, 0.6); border: 1.5px solid rgba(255, 255, 255, 0.9); color: var(--ink); box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgba(110, 90, 200, 0.15); backdrop-filter: blur(10px); }
+html body.soft .nav-badge, html body.soft .bell-badge { background: linear-gradient(135deg, #FF8FB0, #FF6E9A); border-color: #F4F0FF; box-shadow: 0 2px 6px rgba(255, 90, 140, 0.45); }
+
+/* 하단 탭 바: 유리 */
+html body.soft .bottom-nav { background: rgba(244, 240, 255, 0.62); border-top: 1.5px solid rgba(255, 255, 255, 0.85); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); box-shadow: 0 -8px 24px rgba(110, 90, 200, 0.1); }
+html body.soft .nav-item { color: #9A95BF; }
+html body.soft .nav-item.active { color: var(--ink); }
+html body.soft .nav-item.active svg { background: var(--jelly); color: #fff; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 6px 12px rgba(124, 108, 240, 0.4); }
+
+/* 시트: 뒤 화면이 흐려지며 유리 시트가 올라온다 */
+html body.soft .sheet-backdrop { background: rgba(60, 45, 130, 0.3); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+html body.soft .sheet { background: rgba(247, 244, 255, 0.78); border: 1.5px solid rgba(255, 255, 255, 0.9); border-bottom: none; backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%); box-shadow: 0 -14px 40px rgba(90, 70, 190, 0.22), inset 0 1px 0 #fff; scrollbar-color: rgba(124, 108, 240, 0.4) transparent; }
+html body.soft .sheet::-webkit-scrollbar-thumb { background: rgba(124, 108, 240, 0.4); }
+html body.soft .sheet > .sheet-title { background: rgba(247, 244, 255, 0.92); }
+html body.soft .select-option { background: rgba(255, 255, 255, 0.6); border: 1.5px solid rgba(255, 255, 255, 0.9); }
+html body.soft .select-option.selected { background: rgba(124, 108, 240, 0.16); border-color: #7C6CF0; }
+html body.soft .input { background: rgba(255, 255, 255, 0.6); border: 1.5px solid rgba(255, 255, 255, 0.9); box-shadow: inset 0 1px 3px rgba(110, 90, 200, 0.1); }
+html body.soft .input:focus { background: #fff; border-color: #7C6CF0; box-shadow: 0 0 0 4px rgba(124, 108, 240, 0.18); outline: none; }
+html body.soft .toast { background: rgba(42, 38, 80, 0.88); backdrop-filter: blur(12px); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25); box-shadow: 0 10px 24px rgba(42, 38, 80, 0.35); }
+html body.soft .steps span { color: var(--muted); }
+
+/* 소식통 */
+html body.soft .news-item { background: rgba(255, 255, 255, 0.6); border: 1.5px solid rgba(255, 255, 255, 0.9); }
+html body.soft .news-item.unread { background: linear-gradient(160deg, rgba(255, 255, 255, 0.88), rgba(210, 196, 255, 0.6)); border-color: #fff; }
+html body.soft .news-ico { background: rgba(255, 255, 255, 0.8); color: var(--ink); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5); }
+html body.soft .news-item.arrow .news-ico { background: var(--jelly); color: #fff; }
+html body.soft .news-item.like .news-ico { background: linear-gradient(135deg, #FF8FB0, #FF6E9A); color: #fff; }
+html body.soft .news-item.match .news-ico { background: linear-gradient(135deg, #59D2B0, #6FA8FF); color: #fff; }
+html body.soft .news-kind { color: var(--muted); }
+html body.soft .news-dot { background: #FF6E9A; box-shadow: 0 0 0 3px rgba(255, 110, 154, 0.25); }
+
+/* 채팅 */
+html body.soft .chat-msg { background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(255, 255, 255, 0.9); color: var(--text); }
+html body.soft .chat-msg.mine { background: var(--jelly); color: #fff; border: none; box-shadow: 0 6px 14px rgba(124, 108, 240, 0.3); }
+html body.soft span.unread { background: linear-gradient(135deg, #FF8FB0, #FF6E9A); color: #fff; border-radius: 999px; }
+
+/* 링크 */
+html body.soft main a:not(.btn):not(.section-sub):not(.card-title) { color: #5B4FD0; text-decoration-color: rgba(124, 108, 240, 0.4); }
+
+@media (prefers-reduced-transparency: reduce) {
+  html body.soft .pixel-card, html body.soft .mini-card, html body.soft .hero-card, html body.soft .lv-card, html body.soft .pair-card, html body.soft .notice-item, html body.soft .sheet, html body.soft .bottom-nav, html body.soft .top-bar { backdrop-filter: none; -webkit-backdrop-filter: none; background: #F7F4FF; }
+}
+html body.soft .summary { background: var(--glass); border: 1.5px solid var(--glass-edge); box-shadow: var(--glass-shadow); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); }
+html body.soft .sum-item + .sum-item { border-left-color: rgba(124, 108, 240, 0.18); }
+html body.soft .sum-item span { color: var(--muted); }
+html body.soft .sum-item b { color: var(--ink); }
