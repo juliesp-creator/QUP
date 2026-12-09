@@ -99,7 +99,7 @@
       const state = u && u.demo ? '내 지인을 등록하면 다른 크루들이 화살을 쏠 수 있어요.' : !u ? '로그인하면 지인 프로필이 서버에 저장돼서 다른 기기 · 다른 크루도 볼 수 있어요.'
         : syncState === 'loading' ? '서버에서 불러오는 중...'
         : syncState === 'error' ? '서버에 연결하지 못했어요. 사내망에서는 막혀 있어요.'
-        : '지인 프로필이 서버에 저장돼요';
+        : '';
       return `
         <div class="pixel-card my-profile">
           <div class="card-top">
@@ -116,7 +116,7 @@
               </div>
             </div>
           </div>
-          <div class="card-sub" style="margin-top:10px;">${state}</div>
+          ${state ? `<div class="card-sub" style="margin-top:10px;">${state}</div>` : ''}
           <div class="card-actions" style="margin-top:10px;">
             <span style="flex:1;"></span>
             ${u && u.demo ? '' : !u ? '<button class="btn btn-dark btn-sm" onclick="openAuthSheet(syncFromServer)">로그인 · 가입</button>'
