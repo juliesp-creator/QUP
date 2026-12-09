@@ -236,3 +236,20 @@ body.soft .sheet-backdrop.open .sheet { animation: sheetUp .3s cubic-bezier(.2, 
 @keyframes sheetFade { from { opacity: 0; } to { opacity: 1; } }
 body:has(.sheet-backdrop.open) { overflow: hidden; }   /* 시트가 열려 있는 동안 뒤 화면 고정 */
 @media (prefers-reduced-motion: reduce) { body.soft .sheet-backdrop.open, body.soft .sheet-backdrop.open .sheet { animation: none; } body.soft .sheet { scroll-behavior: auto; } }
+
+/* 로고: 날개 달린 화살 Q 워드마크 (둥근 글자, 갈색 + 코랄) */
+body.soft .brand-logo { display: inline-flex; align-items: center; gap: 4px; }
+body.soft .brand-wordmark { height: 34px; width: auto; display: block; }
+body.soft .brand-mascot { height: 40px; }
+
+/* 카드 버튼: 상세보기 / 찜하기 / 화살 쏘기 사이 여백과 위계 정리 */
+body.soft .pixel-card > button[onclick^="openCardDetail"] {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; margin: 16px 0 12px !important; padding: 0 16px; min-height: 46px;
+  background: transparent; border: 1.5px solid #E4D2A8; border-radius: 999px;
+  color: #6A5339; font-size: 15px; font-weight: 700;
+}
+body.soft .pixel-card > button[onclick^="openCardDetail"]::after { content: '›'; font-size: 20px; line-height: 1; margin-top: -1px; }
+body.soft .pixel-card > button[onclick^="openCardDetail"]:active { background: #F8EDD2; }
+body.soft .card-actions { display: flex; gap: 10px; margin-top: 4px; }
+body.soft .card-actions .btn { flex: 1; min-height: 54px; font-size: 17px; font-weight: 800; }
