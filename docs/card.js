@@ -157,6 +157,14 @@ function chemiOf(c, folderId) {
 }
 const voucherLabel = (v) => `${[v.team, v.name].filter(Boolean).join(' ')} 크루 보증`;
 
+// 상세보기: ley.im의 지인 상세 시트(qup-api.js openProfileDetail). 카드에 있는 프로필을 넘겨서 바로 보여 주고,
+// 서버 지인이면 시트가 소개글 원문까지 서버에서 불러온다. qup-api.js가 없는 화면에서는 버튼을 숨긴다.
+const canOpenDetail = () => typeof openProfileDetail === 'function';
+function openCardDetail(id) {
+  if (!canOpenDetail()) return;
+  openProfileDetail(findCandidate(id) || id);
+}
+
 // opts.folderId: 찜 폴더 안에서 볼 때 (찜 해제 버튼, 그 지인으로 화살 쏘기)
 // 필드는 profileOf()로 감싸서 PROMPT.md 5번 기준 이름(residence, comment, photos, voucher)으로 읽는다.
 // 매력 태그는 기준 필드가 아직 없어 tags를 쓴다(키워드 필터 = 매력 태그).
@@ -173,7 +181,7 @@ function cardHtml(raw, opts = {}) {
   const chemi = chemiOf(raw, folderId);
   return `
     <article class="pixel-card">
-      <div class="card-photo">
+      <div class="card-photo" ${canOpenDetail() ? `style="cursor:pointer;" role="button" tabindex="0" aria-label="${escHtml(firstName(c.name))}님 상세보기" onclick="openCardDetail('${c.id}')" onkeydown="if(event.key==='Enter') openCardDetail('${c.id}')"` : ''}>
         ${profilePhotoHtml(c, `${escHtml(firstName(c.name))}님 대표 사진`)}
         <div class="photo-badges">
           ${chemi ? `<span class="pixel-badge dark">케미 ${chemi}%</span>` : ''}
@@ -191,6 +199,7 @@ function cardHtml(raw, opts = {}) {
       <div class="tags-row">
         ${c.tags.map((t) => `<span class="tag">#${escHtml(t)}</span>`).join('')}
       </div>
+      ${canOpenDetail() ? `<button class="btn btn-sm" style="width:100%; margin-top:10px;" onclick="openCardDetail('${c.id}')">상세보기</button>` : ''}
       <div class="card-actions">
         ${folderId
           ? `<button class="btn" onclick="toggleFolderLike('${folderId}', '${c.id}'); rerender();">찜 해제</button>`
