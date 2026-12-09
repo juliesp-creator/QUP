@@ -44,6 +44,7 @@
     .tpl-row::-webkit-scrollbar { display: none; }
     .hint { font-size: 12px; color: var(--muted); margin: 6px 0; }
 
+    .card-photo { width: 96px; height: 120px; margin: 8px 0; border: 2px solid var(--line); background: var(--sub) center / cover no-repeat; display: flex; align-items: center; justify-content: center; font-family: var(--font-pixel); font-size: 26px; color: var(--muted); }
     .share-preview { border: 1.5px solid var(--line); padding: 10px; background: var(--bg); font-size: 13px; white-space: pre-wrap; line-height: 1.5; max-height: 40dvh; overflow-y: auto; }
     .share-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
     .share-btns .btn { text-decoration: none; }
@@ -324,6 +325,7 @@ const Cupid = (() => {
         <div class="sheet">
           <div class="sheet-title"><span id="card-title">프로필 카드 보내기</span><button class="close-btn" onclick="closeSheet('card-sheet')">X</button></div>
           <div class="hint" id="card-hint"></div>
+          <div class="card-photo" id="card-photo"></div>
           <div class="share-preview" id="card-preview"></div>
           <div id="card-actions">
             <div class="share-btns">
@@ -497,7 +499,11 @@ const Cupid = (() => {
     function openCardSheet() {
       const ch = current(), text = Cupid.cardText(ch);
       document.getElementById('card-title').textContent = `${F(Cupid.friendOf(ch)?.name)}님께 프로필 카드 보내기`;
-      document.getElementById('card-hint').textContent = `${F(Cupid.partnerOf(ch)?.name)}님 프로필 카드를 내 지인에게 보내요. 사진은 매칭 후 공개라 넣지 않아요.`;
+      const p = Cupid.partnerOf(ch), photo = p?.photos?.[0];
+      document.getElementById('card-hint').textContent = `${F(p?.name)}님 프로필 카드를 내 지인에게 보내요. 대표 사진은 카드 링크에서 함께 보여요.`;
+      const ph = document.getElementById('card-photo');
+      ph.style.backgroundImage = photo ? `url('${photo}')` : '';
+      ph.textContent = photo ? '' : F(p?.name).slice(0, 1);
       document.getElementById('card-preview').textContent = text;
       document.getElementById('sms-link').href = Cupid.smsHref(text);
       document.getElementById('card-actions').hidden = false;
