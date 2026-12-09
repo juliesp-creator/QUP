@@ -65,11 +65,20 @@
   <!-- 공통: data.js(데이터) · shared.js(탭 바/시트/상태). 아래 첫 스크립트는 주선자 채팅·레벨 로직(Cupid), 두 번째는 화면 -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
+  <script src="qup-api.js"></script>
   <script>
 // ============================================================
 // 주선자 1:1 채팅 · 주선자 레벨 로직 (담당: serina.de)
 // - shared.js의 상태(chats, myFriends)와 data.js(INITIAL_CANDIDATES, LEVELS, AVATARS)를 그대로 쓴다.
 // - 채팅 객체에는 flow 필드만 덧붙인다. 기존 필드(partnerCrew, pairLabel, messages)는 그대로 둔다.
+//
+// 서버 모드 (크루 로그인 = QupApi.loggedIn):
+//   채팅방 하나 = 서버 화살 하나 (QupApi.sentArrows / receivedArrows). 진행 단계는 화살 status로 정한다.
+//     CUPID_REVIEW 화살 도착 → (받은 쪽 주선자 reviewArrow) → WAITING 크루 수락, 두 당사자에게 수락 링크
+//     → 내 지인에게 수락 링크 전달(프로필 카드) → 당사자 응답 대기 → MATCHED 소개 성사 / DECLINED·EXPIRED·CUPID_DECLINED 종료
+//   내 지인에게 갈 수락 링크는 QupApi.notifications()에서 화살 id로 찾는다.
+//   주선자끼리 주고받는 메시지는 서버 API가 아직 없어서 이 기기에만 저장한다 (qup_serina_chat:u:<계정>).
+//   상대 크루가 수락·거절하면 20초마다 다시 불러와 반영한다.
 // ============================================================
 
 const Cupid = (() => {
@@ -89,11 +98,100 @@ const Cupid = (() => {
   const now = () => Date.now();
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // ---------- 서버 모드 ----------
+  const serverOn = () => typeof QupApi !== 'undefined' && QupApi.loggedIn;
+  const userKey = () => { const u = (typeof QupApi !== 'undefined' && QupApi.user) || loadState('qup_auth_user', null) || {}; return `qup_serina_chat:u:${u.id ?? u.email ?? 'me'}`; };
+  let local = {};                       // 화살 id → { messages, cardMe, after, read } (이 기기에만)
+  let serverState = { loaded: false, error: '' };
+  const saveLocal = () => saveState(userKey(), local);
+  function crewLabel(p) {
+    const o = p?.voucher || p?.owner || p?.crew_owner || {};
+    const label = [o.team ?? p?.ownerTeam, o.name ?? p?.ownerName].filter(Boolean).join(' ');
+    return label ? `${label} 크루` : '상대 크루';
+  }
+  function normProfile(p) {
+    if (!p) return null;
+    const o = p.voucher || p.owner || p.crew_owner || {};
+    const voucher = { team: o.team ?? p.ownerTeam ?? '', name: o.name ?? p.ownerName ?? '', level: o.level ?? p.ownerLevel ?? 1 };
+    return { ...p, id: String(p.id ?? ''), voucher, crew: `${crewLabel(p)} 보증`, crewLv: voucher.level || 1, photos: Array.isArray(p.photos) ? p.photos : [] };
+  }
+  const BOTH_ASKED = ['WAITING', 'MATCHED', 'DECLINED', 'EXPIRED'];   // 두 당사자에게 수락 링크가 간 상태
+  function flowFromArrow(a, dir, lc) {
+    const st = { CUPID_REVIEW: 'arrow', WAITING: 'coord', MATCHED: 'done' }[a.status] || 'end';
+    const asked = BOTH_ASKED.includes(a.status);
+    return {
+      dir, st, status: a.status, server: true, both: asked,
+      cuMe: dir === 'out' ? true : (a.status === 'CUPID_REVIEW' ? null : a.status !== 'CUPID_DECLINED'),
+      cuYou: dir === 'in' ? true : (a.status === 'CUPID_REVIEW' ? null : a.status !== 'CUPID_DECLINED'),
+      cardMe: asked ? (lc.cardMe || (a.status === 'WAITING' ? null : 'link')) : null,
+      cardYou: asked ? 'link' : null,             // 상대 쪽 당사자에게도 서버가 수락 링크를 보낸다
+      me: null, you: null, after: !!lc.after,
+      expiresAt: a.expiresAt || null,
+      unread: dir === 'in' && a.status === 'CUPID_REVIEW' && !lc.read ? 1 : 0
+    };
+  }
+  function inviteLinkFor(arrowId, friendId, notes) {
+    const same = v => v != null && String(v) === String(arrowId);
+    const n = (notes || []).find(n => (same(n.arrowId) || same(n.arrow_id) || same(n.arrow?.id) || same(n.data?.arrowId))
+      && (n.token || n.inviteToken || n.data?.token || /[?&]t=/.test(n.link || n.url || ''))
+      && (friendId == null || [n.profileId, n.toProfileId, n.forProfileId, n.data?.profileId].every(v => v == null || String(v) === String(friendId))));
+    if (!n) return null;
+    const token = n.token || n.inviteToken || n.data?.token;
+    return token ? new URL(`invite.html?t=${encodeURIComponent(token)}`, location.href).href : new URL(n.link || n.url, location.href).href;
+  }
+  function chatFromArrow(a, dir, notes) {
+    const id = String(a.id), lc = local[id] || (local[id] = { messages: [] });
+    const meId = String(dir === 'out' ? (a.fromProfileId ?? a.from?.id ?? '') : (a.toProfileId ?? a.to?.id ?? ''));
+    const mineRaw = myFriends.find(m => String(m.id) === meId) || (dir === 'out' ? a.from : a.to) || { name: '삭제된 지인' };
+    const otherRaw = (dir === 'out' ? a.to : a.from) || { name: '삭제된 지인' };
+    const partner = normProfile(otherRaw), friend = { ...mineRaw, id: meId || mineRaw.id };
+    const memo = { from: dir === 'out' ? 'mine' : 'other', text: `[화살 메모] ${a.memo || ''}`, ts: a.createdAt ? new Date(a.createdAt).getTime() : now() };
+    return {
+      id: 'sv_' + id, arrowId: id, server: true,
+      partnerCrew: crewLabel(otherRaw), pairLabel: `${first(friend.name)} ↔ ${first(partner.name)}`,
+      friend, partner, invite: inviteLinkFor(id, meId, notes),
+      messages: [memo, ...lc.messages],
+      flow: flowFromArrow(a, dir, lc)
+    };
+  }
+  // 서버에서 화살을 다시 받아 채팅방 목록을 만든다. 바뀌었으면 true.
+  async function refresh() {
+    if (!serverOn()) return false;
+    local = loadState(userKey(), {});
+    try {
+      const [sent, received, notes] = await Promise.all([
+        QupApi.sentArrows(), QupApi.receivedArrows(), QupApi.notifications().catch(() => [])
+      ]);
+      const next = [
+        ...(received || []).map(a => chatFromArrow(a, 'in', notes)),
+        ...(sent || []).map(a => chatFromArrow(a, 'out', notes))
+      ].sort((x, y) => (y.messages[y.messages.length - 1]?.ts || 0) - (x.messages[x.messages.length - 1]?.ts || 0));
+      const changed = JSON.stringify(next) !== JSON.stringify(chats) || !serverState.loaded;
+      chats = next; serverState = { loaded: true, error: '' };
+      saveLocal();
+      return changed;
+    } catch (e) {
+      const changed = serverState.error !== e.message || !serverState.loaded;
+      serverState = { loaded: true, error: e.message || '서버에서 화살을 불러오지 못했어요' };
+      if (!Array.isArray(chats) || chats.some(c => !c.server)) chats = [];
+      return changed;
+    }
+  }
+  // 이 기기에만 남기는 값(메시지·카드 전송·후기·읽음)을 저장한다
+  function keepLocal(ch) {
+    const lc = local[ch.arrowId] || (local[ch.arrowId] = { messages: [] });
+    lc.messages = ch.messages.slice(1);
+    lc.cardMe = ch.flow.cardMe === 'link' ? lc.cardMe : ch.flow.cardMe;
+    lc.after = !!ch.flow.after;
+    lc.read = lc.read || ch.flow.unread === 0;
+    saveLocal();
+  }
+
   // ---------- 연결: 채팅 ↔ 지인 ↔ 크루 픽 ----------
   const side = (ch, i) => first(((ch.pairLabel || '').split('↔')[i] || '').trim());
   // 프로필은 shared.js profileOf()로 읽는다: 옛 지인(meta·quote)과 폼으로 새로 등록한 지인(gender·comment) 모두 같은 이름으로 읽힌다
   const prof = x => (x && typeof profileOf === 'function') ? profileOf(x) : x;
-  const friendOf = ch => prof(myFriends.find(m => first(m.name) === side(ch, 0)));
+  const friendOf = ch => ch?.server ? prof(ch.friend) : prof(myFriends.find(m => first(m.name) === side(ch, 0)));
   // 상대 지인 찾기: 크루 로그인 상태면 탐색 화면이 받아 둔 서버 후보(qup_millie_server_cands, arrow.js)에 있다.
   // 찾으면 채팅방에 사본(ch.partner)을 남겨, 캐시가 바뀌어도 이 방에서는 계속 보이게 한다.
   function serverCands() {
@@ -103,6 +201,7 @@ const Cupid = (() => {
     return [];
   }
   function partnerOf(ch) {
+    if (ch?.server) return prof(ch.partner);
     const name = side(ch, 1);
     if (!name) return undefined;
     if (ch.partner && first(ch.partner.name) === name) return prof(ch.partner);
@@ -124,7 +223,10 @@ const Cupid = (() => {
     return ch.flow;
   }
 
-  function save() { saveState('qup_bw_chats', chats); }
+  function save(ch) {
+    if (serverOn()) { (ch ? [ch] : chats).forEach(c => c.server && keepLocal(c)); return; }
+    saveState('qup_bw_chats', chats);
+  }
   const findChat = id => id ? chats.find(c => c.id === id || c.arrowId === id) : null;
 
   // 지인 카드의 상태 뱃지를 채팅 진행 상황에 맞춘다 (내 화살통 화면과 공유)
@@ -137,11 +239,13 @@ const Cupid = (() => {
     return '탐색 중';
   }
   function syncFriends() {
+    if (serverOn()) return;   // 서버 모드: 지인 상태는 서버가 화살로 계산한다
     myFriends.forEach(m => { m.status = statusOfFriend(m); });
     saveState('qup_bw_my_friends', myFriends);
   }
 
   function seedIncoming() {
+    if (serverOn()) return;   // 서버 모드: 받은 화살은 서버에서 온다
     const done = loadState('qup_cupid_seeded', []);
     let changed = false;
     for (const a of INCOMING) {
@@ -184,7 +288,7 @@ const Cupid = (() => {
   function stats() {
     const fl = chats.map(flowOf);
     const matches = fl.filter(f => f.st === 'done').length;
-    const base = fl.filter(f => f.cardMe && f.cardYou).length;
+    const base = fl.filter(f => f.both || (f.cardMe && f.cardYou)).length;
     return { matches, base, rate: base ? Math.round(matches / base * 100) : 0, afters: fl.filter(f => f.after).length, wed: fl.filter(f => f.wed).length, reply: avgReplyMin() };
   }
   const RULES = [
@@ -233,12 +337,12 @@ const Cupid = (() => {
   function sys(ch, text) { ch.messages.push({ from: 'system', text, ts: now() }); }
   function other(ch, text) { ch.messages.push({ from: 'other', text, ts: now() }); }
 
-  function commit(ch, onChange) { save(); syncFriends(); onChange && onChange(ch); }
+  function commit(ch, onChange) { save(ch); syncFriends(); onChange && onChange(ch); }
 
   // 상대 크루 쪽 진행 (목업 시뮬레이션)
   function simulatePartner(ch, onChange) {
     const f = flowOf(ch), p = partnerOf(ch), m = friendOf(ch);
-    if (f.st === 'end' || f.st === 'done') return;
+    if (ch.server || f.st === 'end' || f.st === 'done') return;   // 서버 모드: 상대 크루가 실제로 처리한다
     if (f.cuMe && !f.cuYou && !simmed.has(ch.id + ':cu')) {
       simmed.add(ch.id + ':cu');
       later(() => { f.cuYou = true; f.st = 'coord'; other(ch, '화살 잘 받았어요! 저도 좋아요. 각자 지인한테 프로필 카드 보내볼까요?'); commit(ch, onChange); simulatePartner(ch, onChange); }, 2000);
@@ -252,24 +356,37 @@ const Cupid = (() => {
     const f = flowOf(ch);
     if (f.cardMe && f.cardYou && !f.cardsNoted) {
       f.cardsNoted = true;
-      sys(ch, `양쪽 프로필 카드 전달 완료 · ${first(friendOf(ch)?.name)}님 답을 받으면 위에서 표시해 주세요`);
+      sys(ch, ch.server ? '양쪽 지인에게 수락 링크 전달 완료 · 두 분이 링크에서 응답하면 자동으로 반영돼요'
+        : `양쪽 프로필 카드 전달 완료 · ${first(friendOf(ch)?.name)}님 답을 받으면 위에서 표시해 주세요`);
       commit(ch, onChange);
     }
   }
 
+  // 서버 모드: 받은 화살 OK/거절 → 서버 reviewArrow. OK면 서버가 두 당사자에게 수락 링크를 만든다.
+  async function reviewOnServer(ch, ok, onChange) {
+    try {
+      await QupApi.reviewArrow(ch.arrowId, ok);
+      sys(ch, ok ? '화살을 수락했어요 · 두 지인에게 수락 링크가 만들어졌어요. 내 지인에게 링크를 보내 주세요'
+        : '화살을 정중히 거절했어요 · 당사자에게는 알리지 않아요');
+      save(ch); await refresh();
+    } catch (e) { showToast(e.message && e.message.length <= 40 ? e.message : '처리하지 못했어요'); }
+    onChange && onChange(ch);
+  }
   function acceptArrow(ch, onChange) {
+    if (ch.server) return reviewOnServer(ch, true, onChange);
     const f = flowOf(ch); f.cuMe = true; if (f.cuYou) f.st = 'coord';
     sys(ch, '화살을 수락했어요 · 서로의 프로필 카드를 각자 지인에게 보내 주세요');
     commit(ch, onChange); simulatePartner(ch, onChange);
   }
   function declineArrow(ch, onChange) {
+    if (ch.server) return reviewOnServer(ch, false, onChange);
     const f = flowOf(ch); f.cuMe = false; f.st = 'end';
     sys(ch, '화살을 정중히 거절했어요 · “이번엔 저희 쪽 사정으로 어려울 것 같아요. 관심 가져주셔서 감사해요.”로 전달돼요');
     commit(ch, onChange);
   }
   function cardSent(ch, channel, onChange) {
     const f = flowOf(ch); f.cardMe = channel;
-    sys(ch, `${channel === 'sms' ? '문자로' : '카카오톡으로'} ${first(friendOf(ch)?.name)}님께 ${first(partnerOf(ch)?.name)}님 프로필 카드를 보냈어요`);
+    sys(ch, `${channel === 'sms' ? '문자로' : '카카오톡으로'} ${first(friendOf(ch)?.name)}님께 ${first(partnerOf(ch)?.name)}님 프로필 카드${ch.invite ? '와 수락 링크' : ''}를 보냈어요`);
     commit(ch, onChange); afterCards(ch, onChange); simulatePartner(ch, onChange);
   }
   function decide(ch, yes, onChange) {
@@ -306,6 +423,7 @@ const Cupid = (() => {
   function send(ch, text, onChange) {
     if (CONTACT.test(text)) { sys(ch, '연락처·SNS 계정은 보낼 수 없어요. 양쪽 지인이 모두 수락하면 앱이 연락처를 전달해요.'); commit(ch, onChange); return 'blocked'; }
     ch.messages.push({ from: 'mine', text, ts: now() }); commit(ch, onChange);
+    if (ch.server) return 'sent';   // 서버 모드: 자동 답장 없음
     const a = ANSWERS.find(([re]) => re.test(text));
     later(() => { other(ch, a ? a[1] : '좋은 질문이네요! 지인한테 물어보고 알려드릴게요.'); commit(ch, onChange); }, 1600);
     return 'sent';
@@ -325,7 +443,7 @@ const Cupid = (() => {
   // ---------- 프로필 카드 공유 (복사 방식) ----------
   function cardText(ch) {
     const m = friendOf(ch), p = partnerOf(ch);
-    const url = new URL('feed.html', location.href).href;
+    const url = ch.invite || new URL('feed.html', location.href).href;
     const shown = v => v != null && v !== false && v !== '' && v !== '비공개' && v !== '—';
     const line = parts => parts.filter(shown).join(' · ');
     const lines = [
@@ -338,7 +456,9 @@ const Cupid = (() => {
       (p?.hobbies || []).map(t => '#' + t).join(' '),
       p?.crew ? `[${p.crew}]` : (p?.voucher?.team ? `[${p.voucher.team} ${p.voucher.name} 크루 보증]` : '')
     ].filter(Boolean);
-    return `[큡] ${first(m?.name)}! 소개해주고 싶은 분이 있어.\n\n${lines.join('\n')}\n\n프로필 카드 보기: ${url}\n\n보고 마음이 생기면 나한테 알려줘 :)`;
+    return ch.invite
+      ? `[큡] ${first(m?.name)}! 소개해주고 싶은 분이 있어.\n\n${lines.join('\n')}\n\n아래 링크에서 수락/거절을 눌러 줘. 두 사람 모두 수락하면 연락처가 전달돼.\n${url}`
+      : `[큡] ${first(m?.name)}! 소개해주고 싶은 분이 있어.\n\n${lines.join('\n')}\n\n프로필 카드 보기: ${url}\n\n보고 마음이 생기면 나한테 알려줘 :)`;
   }
   const smsHref = body => (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'sms:&body=' : 'sms:?body=') + encodeURIComponent(body);
   async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }
@@ -352,7 +472,7 @@ const Cupid = (() => {
 
   return {
     STEPS, CHAT_STATUS, esc, first, flowOf, friendOf, partnerOf, genderOfFriend, crewLevelOf, crewReplyMin, fmtMin,
-    findChat, seedIncoming, syncFriends, statusOfFriend, stats, level, checkLevelUp, stepIndex,
+    save, findChat, serverOn, refresh, serverState: () => serverState, seedIncoming, syncFriends, statusOfFriend, stats, level, checkLevelUp, stepIndex,
     acceptArrow, declineArrow, cardSent, decide, markAfter, simulatePartner, send, templates, cardText, smsHref, copy, reset
   };
 })();
@@ -420,7 +540,11 @@ const Cupid = (() => {
       const ch = Cupid.findChat(id);
       openId = ch ? ch.id : null; pendingTpl = null;
       history.replaceState(null, '', ch ? `?id=${encodeURIComponent(ch.id)}` : location.pathname);
-      if (ch) { Cupid.flowOf(ch).unread = 0; saveState('qup_bw_chats', chats); Cupid.simulatePartner(ch, onChange); }
+      if (ch) {
+        Cupid.flowOf(ch).unread = 0;
+        if (ch.server) Cupid.save(ch); else saveState('qup_bw_chats', chats);
+        Cupid.simulatePartner(ch, onChange);
+      }
       renderPage(); window.scrollTo(0, 0);
     }
 
@@ -447,6 +571,8 @@ const Cupid = (() => {
 
     // ---------- 채팅 목록 ----------
     function listHtml() {
+      const sv = Cupid.serverOn(), state = Cupid.serverState();
+      if (sv && !state.loaded) return `${levelHtml()}<div class="empty-state"><div class="card-title">화살을 불러오는 중이에요</div></div>`;
       const rows = chats.map(ch => {
         const f = Cupid.flowOf(ch), last = ch.messages[ch.messages.length - 1];
         return `
@@ -468,8 +594,9 @@ const Cupid = (() => {
       return `
         ${levelHtml()}
         <div class="section-head"><h2 class="section-title">주선자 1:1 채팅</h2><span class="section-sub">화살이 오면 방이 열려요</span></div>
-        ${rows || `<div class="empty-state"><div class="card-title">아직 채팅이 없어요</div><div class="card-sub">크루 픽에서 화살을 쏘거나, 내 지인에게 화살이 도착하면 여기에 열려요.</div></div>`}
-        <button class="link-btn" onclick="resetDemo()">채팅 목업 처음 상태로 되돌리기</button>`;
+        ${sv && state.error ? `<div class="empty-state"><div class="card-title">서버에 연결하지 못했어요</div><div class="card-sub">${E(state.error)}</div><button class="btn btn-sm" style="margin-top:10px;" onclick="reloadServer()">다시 불러오기</button></div>` : ''}
+        ${rows || (sv && state.error ? '' : `<div class="empty-state"><div class="card-title">아직 채팅이 없어요</div><div class="card-sub">탐색에서 화살을 쏘거나, 내 지인에게 화살이 도착하면 여기에 열려요.</div></div>`)}
+        ${sv ? '<div class="hint">주선자끼리 나눈 메시지는 이 기기에만 저장돼요.</div>' : '<button class="link-btn" onclick="resetDemo()">채팅 목업 처음 상태로 되돌리기</button>'}`;
     }
 
     // ---------- 채팅방 ----------
@@ -481,19 +608,24 @@ const Cupid = (() => {
       const f = Cupid.flowOf(ch), m = Cupid.friendOf(ch), p = Cupid.partnerOf(ch), d = Cupid.stepIndex(f);
       const mn = E(F(m?.name)), pn = E(F(p?.name));
       let rows = '';
-      if (f.st === 'end') rows = actRow('이 소개는 종료됐어요', wait('소개 불발'));
+      const SERVER_END = { CUPID_DECLINED: '주선자 단계에서 진행되지 않았어요', DECLINED: '이번 소개는 성사되지 않았어요', EXPIRED: '응답 기한이 지나 종료됐어요' };
+      const due = f.expiresAt ? ` · 기한 ${new Date(f.expiresAt).toLocaleDateString('ko-KR')}` : '';
+      if (f.st === 'end') rows = actRow(f.server ? (SERVER_END[f.status] || '이 소개는 종료됐어요') : '이 소개는 종료됐어요', wait('소개 불발'));
       else if (d === 1) rows =
         actRow(f.dir === 'in' ? '받은 화살 수락' : '내가 보낸 화살', f.cuMe ? done(f.dir === 'in' ? '수락' : '보냄') : btns([[`act('acceptArrow')`, '화살 수락', 1], [`act('declineArrow')`, '거절']])) +
         actRow(`${E(ch.partnerCrew)}`, f.cuYou ? done(f.dir === 'in' ? '화살 보냄' : '수락') : wait('확인 중'));
       else if (d === 2) rows =
         actRow(`${pn}님 카드를 ${mn}님께`, f.cardMe ? done(f.cardMe === 'sms' ? '문자 전송' : '카카오톡 전송') : btns([[`openCardSheet()`, '프로필 카드 보내기', 1]])) +
-        actRow(`${E(ch.partnerCrew)} → ${pn}님`, f.cardYou ? done('카드 전송') : wait('카드 보내는 중'));
+        actRow(`${E(ch.partnerCrew)} → ${pn}님`, f.cardYou ? done(f.server ? '수락 링크 전달' : '카드 전송') : wait('카드 보내는 중'));
+      else if (d === 3 && f.server) rows =
+        actRow('두 지인의 응답', wait(`수락 링크 응답 대기${due}`)) +
+        `<div class="hint">개별 응답은 공개되지 않아요. 두 분 모두 수락하면 소개 성사로 바뀌어요.</div>`;
       else if (d === 3) rows =
         actRow(`${mn}님 의사`, f.me ? done('수락') : btns([[`act('decide', true)`, '수락했어요', 1], [`act('decide', false)`, '거절했어요']])) +
         actRow(`${pn}님 의사`, f.you ? done('수락') : wait('상대 크루가 확인 중'));
       else {
         const male = Cupid.genderOfFriend(m) === '남성';
-        rows = actRow('연락처 전달', done(`${male ? mn : pn} → ${male ? pn : mn}`)) +
+        rows = (f.server ? actRow('연락처 전달', done('수락 링크에서 전달됨')) : actRow('연락처 전달', done(`${male ? mn : pn} → ${male ? pn : mn}`))) +
           actRow('애프터 후기', f.after ? done('받음') : btns([[`act('markAfter')`, '후기 받았어요']]));
       }
       return `
@@ -535,7 +667,10 @@ const Cupid = (() => {
 
     function renderPage() {
       const ch = openId && chats.find(c => c.id === openId);
+      const typed = document.getElementById('room-input')?.value || '';   // 새로고침돼도 쓰던 글은 남긴다
       document.getElementById('app-main').innerHTML = ch ? roomHtml(ch) : listHtml();
+      const input = document.getElementById('room-input');
+      if (input && typed) input.value = typed;
     }
 
     // ---------- 동작 ----------
@@ -577,7 +712,10 @@ const Cupid = (() => {
       const ch = current(), text = Cupid.cardText(ch);
       document.getElementById('card-title').textContent = `${F(Cupid.friendOf(ch)?.name)}님께 프로필 카드 보내기`;
       const p = Cupid.partnerOf(ch), photo = p?.photos?.[0];
-      document.getElementById('card-hint').textContent = `${F(p?.name)}님 프로필 카드를 내 지인에게 보내요. 대표 사진은 카드 링크에서 함께 보여요.`;
+      document.getElementById('card-hint').textContent = ch.server
+        ? (ch.invite ? `${F(p?.name)}님 프로필과 수락 링크를 내 지인에게 보내요. 지인이 링크에서 수락/거절을 눌러요.`
+                     : `수락 링크를 아직 찾지 못했어요. 프로필만 먼저 보내고, 링크는 알림에서 확인해 주세요.`)
+        : `${F(p?.name)}님 프로필 카드를 내 지인에게 보내요. 대표 사진은 카드 링크에서 함께 보여요.`;
       const ph = document.getElementById('card-photo');
       ph.style.backgroundImage = photo ? `url('${photo}')` : '';
       ph.textContent = photo ? '' : F(p?.name).slice(0, 1);
@@ -609,13 +747,24 @@ const Cupid = (() => {
       Cupid.cardSent(current(), shareChannel, onChange);
       showToast('프로필 카드 전송을 기록했어요');
     }
+    async function reloadServer() { await Cupid.refresh(); renderPage(); }
     function resetDemo() { Cupid.reset(); openId = null; renderPage(); showToast('채팅 목업을 처음 상태로 되돌렸어요'); }
 
     // 시작: 도착한 화살을 채팅방으로 열고, 지인 상태를 맞춘다
-    Cupid.seedIncoming();
-    Cupid.syncFriends();
-    saveState('qup_cupid_lv', Math.max(loadState('qup_cupid_lv', 0), Cupid.level().i));
-    go(openId);
+    if (Cupid.serverOn()) {
+      // 서버 모드: 화살을 불러온 뒤 방을 열고, 20초마다 상대 크루·당사자 진행 상황을 다시 받는다
+      chats = []; renderPage();
+      Cupid.refresh().then(() => { saveState('qup_cupid_lv', Math.max(loadState('qup_cupid_lv', 0), Cupid.level().i)); go(openId); });
+      setInterval(async () => {
+        if (document.hidden) return;
+        if (await Cupid.refresh()) onChange();
+      }, 20000);
+    } else {
+      Cupid.seedIncoming();
+      Cupid.syncFriends();
+      saveState('qup_cupid_lv', Math.max(loadState('qup_cupid_lv', 0), Cupid.level().i));
+      go(openId);
+    }
   </script>
 </body>
 </html>
