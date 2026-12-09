@@ -12,9 +12,10 @@
   <!-- 담당: millie.on · 이 파일의 renderPage()와 아래 주석에 적힌 파일만 수정하세요. -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
+  <script src="qup-api.js"></script>
   <script src="match.js"></script>
-  <script src="card.js"></script>
   <script src="arrow.js"></script>
+  <script src="card.js"></script>
   <script>
     mountShell('feed', { soft: true, mascot: true });
 
@@ -37,8 +38,8 @@
     const FILTERS = [
       { key: 'gender', label: '성별', options: () => ['여성', '남성'], match: (c, v) => P(c).gender === v },
       { key: 'ageGroup', label: '나이대', options: () => AGE_GROUPS, match: (c, v) => ageGroup(P(c).age) === v },
-      { key: 'region', label: '활동 지역', options: () => [...new Set(INITIAL_CANDIDATES.map((c) => P(c).region).filter(Boolean))], match: (c, v) => P(c).region === v },
-      { key: 'keyword', label: '키워드', options: () => [...new Set(INITIAL_CANDIDATES.flatMap((c) => P(c).tags))], match: (c, v) => P(c).tags.includes(v) },
+      { key: 'region', label: '활동 지역', options: () => [...new Set(candidates().map((c) => P(c).region).filter(Boolean))], match: (c, v) => P(c).region === v },
+      { key: 'keyword', label: '키워드', options: () => [...new Set(candidates().flatMap((c) => P(c).tags))], match: (c, v) => P(c).tags.includes(v) },
     ];
     let filters = loadState('qup_millie_feed_filters', {});
 
@@ -67,8 +68,42 @@
       document.getElementById('option-sheet').classList.add('open');
     }
 
+    // 크루 로그인 상태면 서버에 등록된 다른 크루의 지인을 보여 준다(arrow.js의 refreshCandidates).
+    let feedSync = '';   // '' | 'loading' | 'error'
+    async function syncCandidates() {
+      if (typeof QupApi === 'undefined' || !QupApi.loggedIn) return;
+      feedSync = 'loading';
+      try {
+        await refreshCandidates();
+        feedSync = '';
+      } catch (e) {
+        feedSync = 'error';
+      }
+      renderPage();
+    }
+
+    function sourceNote() {
+      if (!crewLoggedIn()) return '목업 지인이에요. 내 지인 탭에서 크루 로그인하면 크루들이 실제로 등록한 지인이 보여요.';
+      if (feedSync === 'error') return serverCandidates()
+        ? '서버에 연결하지 못해서 마지막으로 받은 목록을 보여 줘요. 사내망에서는 막혀 있어요.'
+        : '서버에 연결하지 못했어요. 사내망에서는 막혀 있어요.';
+      return '';
+    }
+
     function renderPage() {
-      const list = INITIAL_CANDIDATES.filter((c) => FILTERS.every((f) => !filters[f.key] || f.match(c, filters[f.key])));
+      const waiting = crewLoggedIn() && !serverCandidates();
+      if (waiting) {
+        const note = sourceNote();
+        document.getElementById('app-main').innerHTML = `
+          <div class="empty-state">
+            <div style="font-family:var(--font-pixel); margin-bottom:6px;">${feedSync === 'error' ? '지인 목록을 불러오지 못했어요' : '크루들이 등록한 지인을 불러오는 중...'}</div>
+            ${note ? `<div style="font-size:13.5px; color:var(--muted);">${escHtml(note)}</div>` : ''}
+            ${feedSync === 'error' ? '<button class="btn btn-sm" style="margin-top:12px;" onclick="syncCandidates()">다시 시도</button>' : ''}
+          </div>`;
+        return;
+      }
+      const note = sourceNote();
+      const list = candidates().filter((c) => FILTERS.every((f) => !filters[f.key] || f.match(c, filters[f.key])));
       const anyFilter = Object.keys(filters).length > 0;
       document.getElementById('app-main').innerHTML = `
         <div class="filter-row">
@@ -78,13 +113,15 @@
             </button>`).join('')}
           ${anyFilter ? `<button class="chip" onclick="resetFilters()">초기화</button>` : ''}
         </div>
+        ${note ? `<div class="card-sub" style="margin:0 2px 12px; font-size:13.5px;">${escHtml(note)}${feedSync === 'error' ? ' <a href="#" onclick="syncCandidates(); return false;">다시 시도</a>' : ''}</div>` : ''}
         ${list.length ? list.map((c) => cardHtml(c)).join('') : `
           <div class="empty-state">
-            <div style="font-family:var(--font-pixel); margin-bottom:6px;">조건에 맞는 지인이 없어요</div>
-            <div style="font-size:13px; color:var(--muted);">필터를 바꾸거나 초기화해 보세요.</div>
+            <div style="font-family:var(--font-pixel); margin-bottom:6px;">${anyFilter ? '조건에 맞는 지인이 없어요' : '아직 다른 크루가 등록한 지인이 없어요'}</div>
+            <div style="font-size:13.5px; color:var(--muted);">${anyFilter ? '필터를 바꾸거나 초기화해 보세요.' : '크루들이 지인을 등록하면 여기에 보여요.'}</div>
           </div>`}`;
     }
     renderPage();
+    syncCandidates();
   </script>
 </body>
 </html>

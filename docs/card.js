@@ -1,6 +1,6 @@
 // ============================================================
 // 탐색/찜 카드 렌더 + 지인별 찜 — 담당: millie.on
-// feed.html, likes.html 에서 cardHtml(c[, { folderId }])로 사용한다. (arrow.js와 같이 불러야 함)
+// feed.html, likes.html 에서 cardHtml(c[, { folderId }])로 사용한다. (arrow.js 다음에 불러야 함)
 // 카드 구성: 지인 사진(기본 공개, photos[0]이 대표) + 주선자 아바타 + [크루 보증] 뱃지 + 관계명 / 나이·직업군·지역 / 주선자 한줄평 / 매력 태그 / 찜 / 상태 뱃지
 //
 // 찜은 내 지인별 폴더로 관리한다: { [내 지인 id]: [상대 id, ...] }
@@ -15,27 +15,36 @@ const MOCK_RELATIONS = { c1: '친구', c2: '직장 동료', c3: '선후배', c4:
 const relationOf = (c) => (c && (c.relation || MOCK_RELATIONS[c.id])) || '';
 
 // ---------- 지인별 찜 폴더 ----------
-let likeFolders = loadState('qup_millie_like_folders', null);
+// 계정별로 따로 저장한다(millieKey, arrow.js). arrow.js를 card.js보다 먼저 불러야 한다.
+const FOLDERS_KEY = () => millieKey('qup_millie_like_folders');
+let likeFolders = loadState(FOLDERS_KEY(), null);
 if (!likeFolders) {
-  // 처음 열면 기존에 찜해 둔 상대를 첫 번째 지인 폴더에 옮겨 담는다
+  // 처음 열면(로그인 전 목업) 기존에 찜해 둔 상대를 첫 번째 지인 폴더에 옮겨 담는다
   likeFolders = {};
-  if (myFriends[0]) likeFolders[myFriends[0].id] = INITIAL_CANDIDATES.filter((c) => likes.includes(c.id)).map((c) => c.id);
-  saveState('qup_millie_like_folders', likeFolders);
+  if (!crewLoggedIn() && myFriends[0]) likeFolders[myFriends[0].id] = INITIAL_CANDIDATES.filter((c) => likes.includes(c.id)).map((c) => c.id);
+  saveState(FOLDERS_KEY(), likeFolders);
 }
 
-// 삭제된 지인의 찜 폴더는 정리한다
-if (Object.keys(likeFolders).some((id) => !myFriends.some((m) => m.id === id))) {
-  likeFolders = Object.fromEntries(Object.entries(likeFolders).filter(([id]) => myFriends.some((m) => m.id === id)));
+// 삭제된 지인의 찜 폴더는 정리한다.
+// 단, 지금 내 지인 목록이 이 계정의 목록일 때만(폴더의 지인과 하나라도 겹칠 때). 서버 목록을 아직 못 받았으면 건너뛴다.
+(function cleanUpFolders() {
+  const ids = new Set(myFriends.map((m) => m.id));
+  const folderIds = Object.keys(likeFolders);
+  const sameList = !myFriends.length || folderIds.some((id) => ids.has(id));
+  if (sameList && folderIds.some((id) => !ids.has(id))) {
+    likeFolders = Object.fromEntries(Object.entries(likeFolders).filter(([id]) => ids.has(id)));
+    saveState(FOLDERS_KEY(), likeFolders);
+  }
+  // 탭 바 배지·홈이 쓰는 전체 찜 목록(likes)을 이 계정의 폴더에 맞춘다
   likes = [...new Set(Object.values(likeFolders).flat())];
-  saveState('qup_millie_like_folders', likeFolders);
   saveState('qup_bw_likes', likes);
-}
+})();
 
 function folderOf(friendId) { return likeFolders[friendId] || []; }
 function likedFor(candidateId) { return myFriends.filter((m) => folderOf(m.id).includes(candidateId)).map((m) => m.id); }
 
 function saveFolders() {
-  saveState('qup_millie_like_folders', likeFolders);
+  saveState(FOLDERS_KEY(), likeFolders);
   likes = [...new Set(Object.values(likeFolders).flat())];
   saveState('qup_bw_likes', likes);
 }
@@ -65,7 +74,7 @@ function onLikeClick(candidateId) {
 }
 
 function renderLikeSheet() {
-  const c = INITIAL_CANDIDATES.find((x) => x.id === likeSheetCandidateId);
+  const c = findCandidate(likeSheetCandidateId);
   document.getElementById('like-folder-target').innerHTML = `<strong>${escHtml(c.name)}</strong>님을 누구에게 소개해 줄까요? 여러 명을 고를 수 있어요.`;
   document.getElementById('like-folder-options').innerHTML = myFriends.map((m) => {
     const on = folderOf(m.id).includes(c.id);

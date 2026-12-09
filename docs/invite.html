@@ -35,8 +35,10 @@
   <!-- 당사자용 화면(알림톡 링크로 열리는 웹뷰). 탭 바 없이 단독으로 열려요. 담당: millie.on -->
   <script src="data.js"></script>
   <script src="shared.js"></script>
-  <script src="card.js"></script>
+  <script src="qup-api.js"></script>
+  <script src="match.js"></script>
   <script src="arrow.js"></script>
+  <script src="card.js"></script>
 
   <div class="app-shell" style="padding-bottom:24px;">
     <header class="top-bar">
@@ -85,7 +87,7 @@
     function partyOf(side) {
       const a = current();
       if (side === 'to') {
-        const c = profileOf(INITIAL_CANDIDATES.find((x) => x.id === a.toId) || { name: a.toName, crew: a.toCrew });
+        const c = profileOf(findCandidate(a.toId) || { name: a.toName, crew: a.toCrew });
         return { ...c, tags: c.tags, relation: relationOf(c), contact: '010-0000-0002' };
       }
       // 삭제된 지인은 이름·프로필을 내보내지 않는다
