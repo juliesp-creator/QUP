@@ -84,9 +84,11 @@ const Cupid = (() => {
 
   // ---------- 연결: 채팅 ↔ 지인 ↔ 크루 픽 ----------
   const side = (ch, i) => first(((ch.pairLabel || '').split('↔')[i] || '').trim());
-  const friendOf = ch => myFriends.find(m => first(m.name) === side(ch, 0));
-  const partnerOf = ch => INITIAL_CANDIDATES.find(c => first(c.name) === side(ch, 1));
-  const genderOfFriend = m => /여성/.test(m?.meta || '') ? '여성' : /남성/.test(m?.meta || '') ? '남성' : '';
+  // 프로필은 shared.js profileOf()로 읽는다: 옛 지인(meta·quote)과 폼으로 새로 등록한 지인(gender·comment) 모두 같은 이름으로 읽힌다
+  const prof = x => (x && typeof profileOf === 'function') ? profileOf(x) : x;
+  const friendOf = ch => prof(myFriends.find(m => first(m.name) === side(ch, 0)));
+  const partnerOf = ch => prof(INITIAL_CANDIDATES.find(c => first(c.name) === side(ch, 1)));
+  const genderOfFriend = m => m?.gender || ((String(m?.meta || '').match(/여성|남성/) || [])[0]) || '';
   const crewLevelOf = ch => partnerOf(ch)?.crewLv || 1;
   const crewReplyMin = ch => partnerOf(ch)?.crewReplyMin ?? MOCK_REPLY_MIN[ch.partnerCrew] ?? null;
 
@@ -288,7 +290,7 @@ const Cupid = (() => {
     const m = friendOf(ch), p = partnerOf(ch), mn = first(m?.name), pn = first(p?.name);
     return [
       ['첫 인사', `안녕하세요~ ${pn}님 프로필 보고 연락드려요. 저는 ${mn} 지인 주선자예요.`],
-      ['내 지인 소개', `${mn}는 “${m?.quote || ''}” 이런 친구예요. ${pn}님이랑 잘 맞을 것 같아요!`],
+      ['내 지인 소개', `${mn}는 “${m?.comment || m?.quote || ''}” 이런 친구예요. ${pn}님이랑 잘 맞을 것 같아요!`],
       ['성격', `${pn}님은 처음 만나면 어떤 편이세요? 성격을 한마디로 표현하면 궁금해요.`],
       ['취미', `${pn}님은 주말에 주로 뭐 하면서 보내세요?`],
       ['연애관', `${pn}님은 연락 스타일이나 연애할 때 중요하게 보는 게 있을까요?`],
@@ -300,7 +302,19 @@ const Cupid = (() => {
   function cardText(ch) {
     const m = friendOf(ch), p = partnerOf(ch);
     const url = new URL('feed.html', location.href).href;
-    return `[큡] ${first(m?.name)}! 소개해주고 싶은 분이 있어.\n\n${first(p?.name)} · ${p?.age}세 · ${p?.job} · ${p?.region}\n“${p?.quote}”\n${(p?.tags || []).map(t => '#' + t).join(' ')}\n[${p?.crew}]\n\n프로필 카드 보기: ${url}\n\n보고 마음이 생기면 나한테 알려줘 :)`;
+    const shown = v => v != null && v !== false && v !== '' && v !== '비공개' && v !== '—';
+    const line = parts => parts.filter(shown).join(' · ');
+    const lines = [
+      line([first(p?.name), p?.age && `${p.age}세`, p?.height && `${p.height}cm`]),
+      line([p?.job, p?.school]),
+      shown(p?.residence) && `사는 곳 ${p.residence}`,
+      line([shown(p?.smoking) && p.smoking, shown(p?.drinking) && `음주 ${p.drinking}`, shown(p?.religion) && `종교 ${p.religion}`]),
+      shown(p?.idealType) && `이상형: ${p.idealType}`,
+      shown(p?.comment) && `“${p.comment}”`,
+      (p?.hobbies || []).map(t => '#' + t).join(' '),
+      p?.crew ? `[${p.crew}]` : (p?.voucher?.team ? `[${p.voucher.team} ${p.voucher.name} 크루 보증]` : '')
+    ].filter(Boolean);
+    return `[큡] ${first(m?.name)}! 소개해주고 싶은 분이 있어.\n\n${lines.join('\n')}\n\n프로필 카드 보기: ${url}\n\n보고 마음이 생기면 나한테 알려줘 :)`;
   }
   const smsHref = body => (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'sms:&body=' : 'sms:?body=') + encodeURIComponent(body);
   async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }
