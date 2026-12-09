@@ -101,3 +101,26 @@ body.soft .chat-msg.mine { background: var(--accent); color: var(--accent-ink); 
 /* 레벨 막대 */
 body.soft .lv-bar { height: 10px; border: none; border-radius: 999px; background: #EEF0F3; }
 body.soft .lv-bar > i { background: var(--accent); border-radius: 999px; }
+
+/* 초대(당사자용 웹뷰)·시뮬레이션 패널 */
+body.soft .sim { border: 1.5px dashed #D5D9DF; border-radius: 20px; background: #FAFAFB; }
+body.soft .phone { border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow-soft); background: #fff; }
+body.soft .photo-box { border: none; border-radius: 18px; background: #F4F5F7; font-family: var(--font-body); }
+body.soft .photo-thumb { border: 2px solid transparent; border-radius: 12px; }
+body.soft .photo-thumb.on { border-color: var(--accent); }
+body.soft .notice { border: none; border-radius: 20px; background: #F7F8FA; }
+body.soft .notice h3 { font-family: var(--font-body); font-weight: 800; font-size: 18px; }
+body.soft .notice p { font-size: 14px; }
+body.soft .contact-box { border: 1px solid var(--line); border-radius: 18px; }
+body.soft .contact-number { font-family: var(--font-body); font-weight: 800; }
+body.soft .deadline { font-size: 13px; }
+body.soft h2, body.soft h3 { font-family: var(--font-body); }
+
+/* 가독성: 작은 글씨 키우기 (화면 전용 클래스와 인라인 스타일 포함) */
+body.soft .card-sub { font-size: 14px; }
+body.soft .pixel-badge { font-size: 13px; }
+body.soft .lv-line, body.soft .lv-stats div, body.soft .hint, body.soft .act-row .wait, body.soft .act-row .done, body.soft .room-head .card-sub, body.soft .section-sub { font-size: 13.5px; }
+body.soft .steps span { font-size: 12px; padding: 8px 2px; font-family: var(--font-body); font-weight: 600; }
+body.soft .share-preview, body.soft .confirm-box { font-size: 14px; border: none; border-radius: 14px; background: #F7F8FA; }
+body.soft [style*="font-size:12px"], body.soft [style*="font-size: 12px"] { font-size: 13.5px !important; }
+body.soft [style*="font-size:13px"], body.soft [style*="font-size: 13px"] { font-size: 14px !important; }
