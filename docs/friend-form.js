@@ -3,7 +3,8 @@
 // my.html 에서 openAddFriendSheet() (등록) / openAddFriendSheet(id) (수정)로 연다.
 // 필드는 PROMPT.md 5번 "공통 데이터: 지인 프로필" 기준.
 //
-// 사진: 후보 1~3장, photos[0]이 대표 사진.
+// 사진: 후보 1~3장 중 고른 1장만 저장한다 (photos = [대표 사진]).
+//   올린 사진은 4:5 비율로 가운데를 잘라 720×900 JPEG로 줄인다 (큰 사진·가로 사진도 카드에 맞게).
 //   2장 이상 올리면 [AI 사진 추천]으로 첫인상이 좋은 사진을 골라 대표로 정할 수 있다.
 //   사진 추천 서버(Cloudflare Worker, Gemini 비전)에 보내 표정·조명·구도·배경을 비교한다.
 //   서버에 닿지 못하면(사내망 차단, 호출 한도 등) 브라우저 안의 간이 분석(얼굴 크기·밝기·선명도·가림)으로 대신한다.
@@ -42,6 +43,9 @@ function ensureFriendSheet() {
     .ff-count { float: right; font-family: var(--font-body); font-size: 11px; color: var(--muted); font-weight: 400; }
     .ff-group { font-family: var(--font-pixel); font-size: 13px; margin: 22px 0 2px; padding-top: 14px; border-top: 1.5px solid var(--line); }
     .ff-req::after { content: ' *'; }
+    .ff-check { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; cursor: pointer; }
+    .ff-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--text); }
+    .input:disabled { background: var(--sub); color: var(--muted); }
     textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 
     .ff-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -73,8 +77,8 @@ function ensureFriendSheet() {
       <div class="sheet" id="add-sheet-body">
         <div class="sheet-title"><span id="ff-title">새 지인 등록하기</span><button class="close-btn" onclick="closeSheet('add-sheet')">X</button></div>
 
-        <span class="field-label ff-req">사진 (1~3장)</span>
-        <div class="ff-hint">후보를 최대 3장까지 올리고, 누른 사진이 대표 사진이 돼요. 2장 이상이면 AI가 첫인상이 좋은 사진을 골라 드려요.</div>
+        <span class="field-label ff-req">사진 (후보 1~3장 · 1장 등록)</span>
+        <div class="ff-hint">후보를 최대 3장까지 올리고 한 장을 골라 주세요. <b>고른 사진 1장만 등록돼요.</b> 2장 이상이면 AI가 첫인상이 좋은 사진을 골라 드려요. 사진은 4:5 비율로 가운데가 잘려요.</div>
         <div class="ff-photos" id="ff-photos"></div>
         <input type="file" id="ff-file" accept="image/*" multiple hidden />
         <button type="button" class="btn ff-ai-btn" id="ff-ai-btn" onclick="ffRecommend()">AI 사진 추천 받기</button>
@@ -109,6 +113,11 @@ function ensureFriendSheet() {
         <span class="field-label ff-req">직업 (직무 위주)</span>
         <input type="text" class="input" id="ff-job" maxlength="30" placeholder="예: IT 프로덕트 디자이너" />
         <div class="ff-err" data-ff-err="job"></div>
+
+        <span class="field-label ff-req">회사 / 팀</span>
+        <input type="text" class="input" id="ff-affiliation" maxlength="40" placeholder="예: 카카오모빌리티 플랫폼개발팀" />
+        <label class="ff-check"><input type="checkbox" id="ff-noaff" /> 소속없음 (프리랜서 · 학생 · 구직 중 등)</label>
+        <div class="ff-err" data-ff-err="affiliation"></div>
 
         <span class="field-label ff-req">거주지 (구/동까지만)</span>
         <input type="text" class="input" id="ff-residence" maxlength="20" placeholder="예: 성남 분당구" />
@@ -155,6 +164,7 @@ function ensureFriendSheet() {
   ['idealType', 'intro'].forEach((k) => document.getElementById('ff-' + k).addEventListener('input', ffUpdateCounts));
   sheet.addEventListener('input', (e) => { if (e.target.id && e.target.id.startsWith('ff-')) ffSetError(e.target.id.slice(3), ''); });
   document.getElementById('ff-file').addEventListener('change', ffOnFiles);
+  document.getElementById('ff-noaff').addEventListener('change', ffSyncAffiliation);
 }
 
 // ---------- 열기 · 채우기 ----------
@@ -171,6 +181,10 @@ function openAddFriendSheet(id) {
   val('height', m?.height);
   val('school', m?.school);
   val('job', m?.job);
+  const noAff = m?.affiliation === FF_NO_AFFILIATION;
+  val('affiliation', noAff ? '' : m?.affiliation);
+  document.getElementById('ff-noaff').checked = noAff;
+  ffSyncAffiliation();
   val('residence', m?.residence);
   val('hobbies', (m?.hobbies || []).join(', '));
   val('idealType', m?.idealType ?? m?.ideal);
@@ -190,6 +204,15 @@ function openAddFriendSheet(id) {
   ffRenderPhotos();
   document.getElementById('add-sheet').classList.add('open');
   document.getElementById('add-sheet-body').scrollTop = 0;
+}
+
+// '소속없음'을 체크하면 회사/팀 칸을 비우고 막는다
+const FF_NO_AFFILIATION = '소속없음';
+function ffSyncAffiliation() {
+  const off = document.getElementById('ff-noaff').checked;
+  const input = document.getElementById('ff-affiliation');
+  input.disabled = off;
+  if (off) { input.value = ''; ffSetError('affiliation', ''); }
 }
 
 function ffRenderChips() {
@@ -265,15 +288,43 @@ function ffRemove(i) {
   ffRenderPhotos();
 }
 
-// 긴 변 640px JPEG로 줄인다 (localStorage 용량 때문)
+// 4:5 비율로 가운데를 잘라(센터 크롭) 최대 720×900 JPEG로 줄인다.
+// 큰 사진(수천 px)·가로/세로로 긴 사진도 카드 비율에 맞고, 서버 한도(1.5MB)와 localStorage 용량 안에 들어간다.
+const FF_OUT_W = 720, FF_OUT_H = 900;
+async function ffLoadImage(file) {
+  try {
+    return await createImageBitmap(file, { imageOrientation: 'from-image' });   // EXIF 회전 반영
+  } catch {
+    // createImageBitmap이 못 여는 브라우저/형식이면 <img>로 다시 시도
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return img;
+    } finally { URL.revokeObjectURL(url); }
+  }
+}
 async function ffResize(file) {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, 640 / Math.max(bmp.width, bmp.height));
+  const src = await ffLoadImage(file);
+  const sw = src.width, sh = src.height;
+  if (!sw || !sh) throw new Error('empty image');
+  const ratio = FF_OUT_W / FF_OUT_H;
+  // 원본에서 4:5 영역을 가운데로 잘라낸다
+  let cw = sw, ch = sh;
+  if (sw / sh > ratio) cw = sh * ratio; else ch = sw / ratio;
+  const cx = (sw - cw) / 2, cy = (sh - ch) / 2;
+  // 원본이 작으면 키우지 않는다
+  const scale = Math.min(1, FF_OUT_W / cw);
   const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * scale);
-  c.height = Math.round(bmp.height * scale);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.82);
+  c.width = Math.round(cw * scale);
+  c.height = Math.round(ch * scale);
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, cx, cy, cw, ch, 0, 0, c.width, c.height);
+  if (src.close) src.close();
+  return c.toDataURL('image/jpeg', 0.85);
 }
 
 async function ffOnFiles(e) {
@@ -449,6 +500,8 @@ async function submitNewFriend() {
   if (!(height >= 140 && height <= 210)) errors.height = '140~210 사이로 적어 주세요.';
   if (!v('school')) errors.school = '학교를 적어 주세요.';
   if (!v('job')) errors.job = '직업을 적어 주세요.';
+  const noAff = document.getElementById('ff-noaff').checked;
+  if (!noAff && !v('affiliation')) errors.affiliation = '회사/팀을 적거나 "소속없음"을 체크해 주세요.';
   if (!v('residence')) errors.residence = '거주지를 적어 주세요.';
   if (!hobbies.length) errors.hobbies = '취미를 1개 이상 적어 주세요.';
   else if (hobbies.length > 5) errors.hobbies = '취미는 5개까지만 적을 수 있어요.';
@@ -464,9 +517,8 @@ async function submitNewFriend() {
     return;
   }
 
-  // 대표 사진을 0번으로
-  const photos = ffPhotos.slice();
-  if (ffSelected > 0) photos.unshift(...photos.splice(ffSelected, 1));
+  // 고른 사진 1장만 저장한다
+  const photos = [ffPhotos[ffSelected >= 0 ? ffSelected : 0]];
 
   const prev = ffEditingId ? myFriends.find((x) => x.id === ffEditingId) : null;
   const intro = v('intro');
@@ -489,7 +541,7 @@ async function submitNewFriend() {
     id: prev ? prev.id : 'm_' + Date.now(),
     status: prev ? prev.status : '탐색 중',
     name: v('name'), gender: ffChoice.gender, age, height,
-    school: v('school'), job: v('job'), residence: v('residence'), hobbies,
+    school: v('school'), job: v('job'), affiliation: noAff ? FF_NO_AFFILIATION : v('affiliation'), residence: v('residence'), hobbies,
     idealType: v('idealType'), photos,
     relation: ffChoice.relation, intro,                       // 관계 · 소개글 원문 (공통 데이터에 추가 요청 필드)
     comment: summary.text, commentSource: summary.source,     // 카드에 보이는 한마디 = 소개글 요약
