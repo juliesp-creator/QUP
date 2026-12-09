@@ -216,7 +216,7 @@ const Cupid = (() => {
       return changed;
     } catch (e) {
       const changed = serverState.error !== e.message || !serverState.loaded;
-      serverState = { loaded: true, error: e.message || '서버에서 화살을 불러오지 못했어요' };
+      serverState = { loaded: true, error: e.message || '서버에서 메시지를 불러오지 못했어요' };
       if (!Array.isArray(chats) || chats.some(c => !c.server)) chats = [];
       return changed;
     }
@@ -639,7 +639,7 @@ const Cupid = (() => {
     // ---------- 채팅 목록 ----------
     function listHtml() {
       const sv = Cupid.serverOn(), state = Cupid.serverState();
-      if (sv && !state.loaded) return `<div class="empty-state"><div class="card-title">화살을 불러오는 중이에요</div></div>`;
+      if (sv && !state.loaded) return `<div class="empty-state"><div class="card-title">메시지를 불러오는 중이에요</div></div>`;
       const rows = chats.map(ch => {
         const f = Cupid.flowOf(ch), last = ch.messages[ch.messages.length - 1];
         return `
