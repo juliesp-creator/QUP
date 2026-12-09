@@ -94,7 +94,22 @@ const Cupid = (() => {
   // 프로필은 shared.js profileOf()로 읽는다: 옛 지인(meta·quote)과 폼으로 새로 등록한 지인(gender·comment) 모두 같은 이름으로 읽힌다
   const prof = x => (x && typeof profileOf === 'function') ? profileOf(x) : x;
   const friendOf = ch => prof(myFriends.find(m => first(m.name) === side(ch, 0)));
-  const partnerOf = ch => prof(INITIAL_CANDIDATES.find(c => first(c.name) === side(ch, 1)));
+  // 상대 지인 찾기: 크루 로그인 상태면 탐색 화면이 받아 둔 서버 후보(qup_millie_server_cands, arrow.js)에 있다.
+  // 찾으면 채팅방에 사본(ch.partner)을 남겨, 캐시가 바뀌어도 이 방에서는 계속 보이게 한다.
+  function serverCands() {
+    const u = loadState('qup_auth_user', null);
+    const keys = u ? [`qup_millie_server_cands:u:${u.id ?? u.email}`, 'qup_millie_server_cands'] : ['qup_millie_server_cands'];
+    for (const k of keys) { const c = loadState(k, null); if (c && Array.isArray(c.list)) return c.list; }
+    return [];
+  }
+  function partnerOf(ch) {
+    const name = side(ch, 1);
+    if (!name) return undefined;
+    if (ch.partner && first(ch.partner.name) === name) return prof(ch.partner);
+    const found = [...serverCands(), ...INITIAL_CANDIDATES].find(c => first(c.name) === name);
+    if (found) { ch.partner = found; save(); return prof(found); }
+    return prof({ name, crew: ch.partnerCrew ? `${ch.partnerCrew} 보증` : '' }); // 정보를 못 찾아도 이름은 보이게
+  }
   const genderOfFriend = m => m?.gender || ((String(m?.meta || '').match(/여성|남성/) || [])[0]) || '';
   const crewLevelOf = ch => partnerOf(ch)?.crewLv || 1;
   const crewReplyMin = ch => partnerOf(ch)?.crewReplyMin ?? MOCK_REPLY_MIN[ch.partnerCrew] ?? null;
@@ -485,7 +500,7 @@ const Cupid = (() => {
         <div class="pixel-card">
           <div style="display:flex; justify-content:space-between; gap:8px; font-size:13px;">
             <span>내 지인 <strong>${mn}</strong> ${E(Cupid.genderOfFriend(m))}</span><span>↔</span>
-            <span><button class="pf-link" onclick="openProfile()"><strong>${pn}</strong></button> ${E(p?.gender || '')} · ${E(p?.age ?? '')}세</span>
+            <span><button class="pf-link" onclick="openProfile()"><strong>${pn}</strong></button> ${E([p?.gender, p?.age && p.age + '세'].filter(Boolean).join(' · '))}</span>
           </div>
           ${p ? `<button class="btn btn-sm" style="width:100%; margin-top:8px;" onclick="openProfile()">${pn}님 프로필 보기</button>` : ''}
           <div class="steps ${f.st === 'end' ? 'ended' : ''}">${Cupid.STEPS.map((l, k) => `<span class="${k < d ? 'on' : k === d ? 'cur' : ''}">${l}</span>`).join('')}</div>
