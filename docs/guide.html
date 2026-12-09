@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>큡(Qup) 팀원 가이드</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
+  <style>
+    :root { --bg:#F5F5F5; --surface:#fff; --text:#111; --muted:#6B6B6B; --soft:#D9D9D9; --sub:#EEE;
+      --pixel:'Galmuri11','Pretendard',sans-serif; --body:'Pretendard',-apple-system,'Apple SD Gothic Neo',sans-serif; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:var(--body); font-size:16px; line-height:1.65; }
+    .wrap { max-width:760px; margin:0 auto; padding:24px 16px 80px; }
+    header.top { border-bottom:2px solid var(--text); background:var(--surface); }
+    header.top .wrap { padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
+    .logo { font-family:var(--pixel); font-size:22px; font-weight:700; }
+    .tag { font-family:var(--pixel); font-size:12px; border:1.5px solid var(--text); padding:2px 8px; }
+    h1 { font-family:var(--pixel); font-size:26px; margin:8px 0 6px; }
+    h2 { font-family:var(--pixel); font-size:18px; margin:0 0 10px; display:flex; align-items:center; gap:10px; }
+    .num { display:inline-flex; align-items:center; justify-content:center; min-width:30px; height:30px; background:var(--text); color:#fff; font-family:var(--pixel); font-size:15px; }
+    .lead { color:var(--muted); margin:0 0 20px; }
+    .card { background:var(--surface); border:1.5px solid var(--text); padding:18px; margin:0 0 16px; }
+    .card p { margin:6px 0; }
+    ol.steps { margin:8px 0 0; padding-left:22px; }
+    ol.steps li { margin:8px 0; }
+    b.k { background:var(--sub); border:1px solid var(--soft); padding:0 6px; font-weight:700; white-space:nowrap; }
+    a { color:var(--text); }
+    .btn { font-family:var(--pixel); font-size:15px; border:1.5px solid var(--text); background:var(--surface); color:var(--text); padding:11px 16px; cursor:pointer; }
+    .btn:active { background:var(--text); color:#fff; }
+    .btn.dark { background:var(--text); color:#fff; }
+    .btn.big { width:100%; font-size:17px; padding:15px 16px; margin-top:8px; }
+    .btn.sm { font-size:12px; padding:4px 10px; }
+    select { font-family:var(--body); font-size:17px; padding:11px 12px; border:1.5px solid var(--text); background:#fff; width:100%; border-radius:0; }
+    .who-info { margin-top:12px; border-left:3px solid var(--text); background:var(--bg); padding:10px 14px; font-size:15px; }
+    .who-info code, td code { background:var(--sub); padding:1px 6px; font-size:13.5px; word-break:break-all; }
+    .box { position:relative; margin:10px 0; }
+    .box pre { margin:0; background:var(--bg); border:1.5px solid var(--text); padding:14px; padding-top:38px; font-family:ui-monospace,Menlo,monospace; font-size:13.5px; white-space:pre-wrap; word-break:break-all; line-height:1.55; }
+    .box .btn.sm { position:absolute; top:8px; right:8px; }
+    .status { margin-top:10px; font-size:15px; min-height:24px; }
+    .ok { color:#111; font-weight:700; }
+    .err { color:#B00020; font-weight:700; }
+    .big-ok { margin-top:10px; border:2px solid var(--text); padding:12px 14px; background:#fff; display:none; }
+    textarea.fallback { width:100%; height:180px; margin-top:10px; font-family:ui-monospace,Menlo,monospace; font-size:12.5px; display:none; border:1.5px solid var(--text); }
+    table { border-collapse:collapse; width:100%; font-size:14.5px; }
+    th, td { border:1.5px solid var(--text); padding:8px 10px; text-align:left; vertical-align:top; }
+    th { background:var(--sub); }
+    .warn { border-left:4px solid var(--text); background:#fff; padding:10px 14px; margin:12px 0; }
+    details { border:1.5px solid var(--text); background:#fff; margin:0 0 10px; }
+    summary { padding:12px 14px; cursor:pointer; font-weight:700; }
+    details > div { padding:0 14px 12px; }
+    .nav a { display:inline-block; margin:0 8px 8px 0; font-family:var(--pixel); font-size:13px; border:1.5px solid var(--text); padding:3px 10px; text-decoration:none; background:#fff; }
+  </style>
+</head>
+<body>
+  <header class="top"><div class="wrap"><span class="logo">Qup</span><span class="tag">팀원 가이드</span></div></header>
+
+  <div class="wrap">
+    <h1>Claude로 내 화면 만들어서 올리기</h1>
+    <p class="lead">순서대로 <b>"눌러라" 한 곳만</b> 누르면 됩니다. 어렵게 생각하지 마세요.</p>
+    <div class="nav">
+      <a href="#s0">0 준비</a><a href="#s1">1 이름 고르기</a><a href="#s2">2 Claude에 붙여넣기</a><a href="#s3">3 GitHub에 올리기</a><a href="#more">더 고치기</a><a href="#help">막혔을 때</a>
+    </div>
+
+    <!-- 0 -->
+    <section class="card" id="s0">
+      <h2><span class="num">0</span>처음 한 번만 (준비)</h2>
+      <ol class="steps">
+        <li><a href="https://github.com/login" target="_blank">GitHub</a>에 로그인합니다.</li>
+        <li>이메일(또는 GitHub 알림)에 온 <b>초대</b>를 열고 <b class="k">Accept invitation</b>을 누릅니다.</li>
+        <li><a href="https://github.com/juliesp-creator/QUP" target="_blank">저장소 주소</a>가 열리면 준비 끝!</li>
+      </ol>
+    </section>
+
+    <!-- 1 -->
+    <section class="card" id="s1">
+      <h2><span class="num">1</span>내 이름 고르기</h2>
+      <select id="who">
+        <option value="">여기를 눌러서 내 이름을 고르세요</option>
+        <option value="julie">julie.sp</option>
+        <option value="millie">millie.on</option>
+        <option value="ley">ley.im</option>
+        <option value="serina">serina.de</option>
+      </select>
+      <div class="who-info" id="whoInfo" style="display:none;"></div>
+    </section>
+
+    <!-- 2 -->
+    <section class="card" id="s2">
+      <h2><span class="num">2</span>Claude에 붙여넣기</h2>
+      <ol class="steps">
+        <li>아래 <b class="k">큰 검정 버튼</b>을 누릅니다. 규칙 + 내 할 일 + 내 파일이 <b>한 번에 복사</b>됩니다.</li>
+        <li><a href="https://claude.ai/new" target="_blank">Claude 새 대화</a>를 열고 <b class="k">붙여넣기</b>(Ctrl+V / Cmd+V) 한 뒤 <b class="k">보내기</b>를 누릅니다.</li>
+        <li>Claude가 코드를 만들어 줄 때까지 기다립니다.</li>
+      </ol>
+      <button class="btn dark big" id="copyAll" disabled>먼저 위에서 이름을 골라 주세요</button>
+      <div class="status" id="copyStatus"></div>
+      <div class="big-ok" id="copyOk"></div>
+      <textarea class="fallback" id="fallback" readonly></textarea>
+      <details style="margin-top:12px;">
+        <summary>버튼이 안 눌리거나 복사가 안 돼요 (직접 복사하는 방법)</summary>
+        <div>
+          <ol class="steps">
+            <li><a href="https://github.com/juliesp-creator/QUP/blob/main/PROMPT.md" target="_blank">PROMPT.md</a>를 열고 오른쪽 위 복사 아이콘을 눌러 Claude에 붙여넣습니다.</li>
+            <li>아래 "내 할 일" 상자의 <b class="k">복사</b>를 눌러 그 밑에 붙여넣습니다.</li>
+            <li><a href="https://github.com/juliesp-creator/QUP/tree/main/docs" target="_blank">docs 폴더</a>에서 내 파일, shared.js, data.js를 열어 복사 아이콘을 눌러 차례로 붙여넣습니다. (shared.js, data.js는 "참고용, 수정 금지"라고 적기)</li>
+          </ol>
+          <div class="box"><button class="btn sm" data-copy="task">복사</button><pre id="taskText">이름을 먼저 골라 주세요.</pre></div>
+        </div>
+      </details>
+    </section>
+
+    <!-- 3 -->
+    <section class="card" id="s3">
+      <h2><span class="num">3</span>Claude가 만든 걸 GitHub에 올리기</h2>
+      <p>Claude가 코드를 주면, <b>파일 하나마다</b> 아래를 반복합니다.</p>
+      <ol class="steps">
+        <li>Claude 답변의 코드 상자 오른쪽 위 <b class="k">Copy</b>를 누릅니다.</li>
+        <li><a href="https://github.com/juliesp-creator/QUP/tree/main/docs" target="_blank">docs 폴더</a>를 열고 <b>내 파일</b>을 클릭합니다. <span id="fileHint" style="color:var(--muted);"></span></li>
+        <li>오른쪽 위 <b class="k">연필 아이콘</b>(Edit this file)을 누릅니다.</li>
+        <li>편집 칸을 클릭하고 <b class="k">전체 선택</b>(Ctrl+A / Cmd+A) → <b class="k">삭제</b> 한 뒤, 복사한 코드를 <b class="k">붙여넣기</b> 합니다.</li>
+        <li>오른쪽 위 초록색 <b class="k">Commit changes...</b>를 누릅니다.</li>
+        <li><b class="k">Create a new branch for this commit and start a pull request</b>를 고릅니다. (밑에 있는 쪽)</li>
+        <li>아래 칸에 <b>내 브랜치 이름</b>을 적습니다: <code id="branchHint" style="background:var(--sub);padding:1px 6px;">이름을 고르면 나와요</code> <button class="btn sm" data-copy="branch">복사</button></li>
+        <li><b class="k">Propose changes</b>를 누릅니다.</li>
+        <li>다음 화면에서 초록색 <b class="k">Create pull request</b>를 누릅니다. 한 번 더 나오면 또 누릅니다.</li>
+      </ol>
+      <div class="warn">새 파일이나 이미지를 올릴 때는 docs 폴더에서 <b class="k">Add file → Upload files</b>로 올리고, 6번부터 똑같이 하세요.</div>
+      <p><b>끝!</b> julie.sp가 확인해서 합치면, 1~2분 뒤 <a href="https://juliesp-creator.github.io/QUP/" target="_blank">https://juliesp-creator.github.io/QUP/</a> 에서 내 화면이 보입니다.</p>
+    </section>
+
+    <section class="card" id="more">
+      <h2>더 고치고 싶을 때</h2>
+      <p>이미 올린 뒤에 또 고치려면 <b>새로 만들지 말고 같은 브랜치에 이어서</b> 올립니다.</p>
+      <ol class="steps">
+        <li>파일 화면 왼쪽 위의 <b class="k">main</b> 글자를 눌러 목록에서 <b>내 브랜치</b>를 고릅니다.</li>
+        <li>연필 아이콘으로 고칩니다.</li>
+        <li><b class="k">Commit directly to the ... branch</b>가 선택된 채로 <b class="k">Commit changes</b>를 누릅니다.</li>
+        <li>PR이 자동으로 업데이트됩니다.</li>
+      </ol>
+    </section>
+
+    <section id="help">
+      <h2 style="margin-top:28px;">막혔을 때</h2>
+      <details><summary>화면이 깨지거나 아무것도 안 나와요</summary><div>웹 주소에서 <b class="k">F12</b>를 눌러 <b>Console</b>에 빨간 글자가 있으면, 그대로 복사해서 Claude에게 "이 에러 고쳐줘"라고 하세요.</div></details>
+      <details><summary>Claude가 코드를 중간에 끊었어요</summary><div>"끊긴 곳부터가 아니라 <b>전체 파일을 처음부터 끝까지</b> 다시 줘"라고 하세요.</div></details>
+      <details><summary>남의 파일이 바뀐 것 같아요</summary><div>PR 화면의 <b class="k">Files changed</b> 탭에서 내 파일만 있는지 확인하세요. 아니면 julie.sp에게 알려 주세요.</div></details>
+      <details><summary>무슨 말인지 모르겠어요</summary><div>화면을 캡처해서 단톡방에 올려 주세요.</div></details>
+    </section>
+
+    <section class="card">
+      <h2>담당표</h2>
+      <table>
+        <tr><th>이름</th><th>화면</th><th>고칠 파일</th><th>브랜치 이름</th></tr>
+        <tr><td>julie.sp</td><td>홈</td><td><code>docs/index.html</code></td><td><code>screen/home-julie</code></td></tr>
+        <tr><td>millie.on</td><td>탐색, 찜</td><td><code>docs/feed.html</code> <code>docs/likes.html</code> <code>docs/card.js</code> <code>docs/arrow.js</code></td><td><code>screen/feed-millie</code></td></tr>
+        <tr><td>ley.im</td><td>내 지인</td><td><code>docs/my.html</code> <code>docs/friend-form.js</code></td><td><code>screen/my-ley</code></td></tr>
+        <tr><td>serina.de</td><td>주선자 채팅</td><td><code>docs/chat.html</code></td><td><code>screen/chat-serina</code></td></tr>
+      </table>
+      <div class="warn"><b>이것만은 하지 마세요.</b> 내 파일이 아닌 파일 고치기 · <b>main에 바로 저장하기</b>(꼭 "새 브랜치 + PR") · 실제 사람 이름·사진·연락처, 비밀번호, 토큰 올리기</div>
+    </section>
+  </div>
+
+<script>
+  const RAW = 'https://raw.githubusercontent.com/juliesp-creator/QUP/main/';
+  const FOOTER = '아래에 현재 파일 내용을 붙여넣을게. 같은 형식을 이어서 개선해 줘.\n다른 파일은 수정하지 마.\n수정한 파일은 처음부터 끝까지 전체 코드를 한 번에 보여줘. 중간 생략 금지.';
+  const PEOPLE = {
+    julie: { name: 'julie.sp', branch: 'screen/home-julie', screen: '홈', files: ['docs/index.html'],
+      task: '내가 구현할 화면: 홈\n수정할 파일: docs/index.html\n필요한 동작: 상단 알림 아이콘(도착한 화살), 내 화살 현황 배너, 탐색 섹션 2개(방금 올라온 크루 보증 프로필, 내 지인과 조건 맞는 추천 조합)' },
+    millie: { name: 'millie.on', branch: 'screen/feed-millie', screen: '탐색, 찜', files: ['docs/feed.html', 'docs/likes.html', 'docs/card.js', 'docs/arrow.js'],
+      task: '내가 구현할 화면: 탐색 피드와 찜 리스트\n수정할 파일: docs/feed.html, docs/likes.html, docs/card.js, docs/arrow.js\n필요한 동작: 필터 칩(성별·나이대·활동 지역·키워드), 카드(사진+보증 뱃지, 나이·직업군·지역, 주선자 한줄평, 매력 태그 3개, 찜, 상태 뱃지), 화살 쏘기 3단계(지인 선택 → 한 줄 메모 → 전송), 찜 리스트' },
+    ley: { name: 'ley.im', branch: 'screen/my-ley', screen: '내 지인', files: ['docs/my.html', 'docs/friend-form.js'],
+      task: '내가 구현할 화면: 내 지인 관리\n수정할 파일: docs/my.html, docs/friend-form.js\n필요한 동작: 등록한 지인별 카드와 상태 뱃지(탐색 중/화살 도착/주선자 조율 중/소개 성사), [+ 새 지인 등록하기] 폼(기본 정보 + 사진 + 보증 한줄평 + 이상형 키워드)' },
+    serina: { name: 'serina.de', branch: 'screen/chat-serina', screen: '주선자 채팅', files: ['docs/chat.html'],
+      task: '내가 구현할 화면: 주선자 채팅\n수정할 파일: docs/chat.html\n필요한 동작: 상대 크루가 화살을 받으면 1:1 채팅방 오픈, 양쪽 지인 의사 확인 후 남자 → 여자 순서로 연락처 전달' }
+  };
+  const REFS = ['docs/shared.js', 'docs/data.js'];
+  const $ = id => document.getElementById(id);
+  let me = null;
+
+  $('who').addEventListener('change', e => {
+    me = PEOPLE[e.target.value] || null;
+    const info = $('whoInfo'), btn = $('copyAll');
+    $('copyStatus').textContent = ''; $('copyOk').style.display = 'none'; $('fallback').style.display = 'none';
+    if (!me) { info.style.display = 'none'; btn.disabled = true; btn.textContent = '먼저 위에서 이름을 골라 주세요';
+      $('taskText').textContent = '이름을 먼저 골라 주세요.'; $('branchHint').textContent = '이름을 고르면 나와요'; $('fileHint').textContent = ''; return; }
+    info.style.display = 'block';
+    info.innerHTML = '<b>' + me.name + '</b> 님 · 내 화면: <b>' + me.screen + '</b><br/>고칠 파일: ' + me.files.map(f => '<code>' + f + '</code>').join(' ') +
+      '<br/>내 브랜치 이름: <code>' + me.branch + '</code>';
+    btn.disabled = false; btn.textContent = '규칙 + 내 할 일 + 내 파일 한 번에 복사하기';
+    $('taskText').textContent = me.task + '\n\n' + FOOTER;
+    $('branchHint').textContent = me.branch;
+    $('fileHint').textContent = '(내 파일: ' + me.files.map(f => f.replace('docs/', '')).join(', ') + ')';
+  });
+
+  async function getText(path) {
+    const r = await fetch(RAW + path + '?t=' + Date.now());
+    if (!r.ok) return null;
+    return await r.text();
+  }
+
+  async function buildAll() {
+    const prompt = await getText('PROMPT.md');
+    if (prompt === null) throw new Error('PROMPT.md를 불러오지 못했어요');
+    const parts = [prompt.trim(), '', '---', '', me.task, '', FOOTER, ''];
+    for (const f of me.files) {
+      const t = await getText(f);
+      parts.push('===== [' + f + ' 현재 내용] =====', t === null ? '(아직 GitHub에 없는 새 파일이에요. 처음부터 새로 만들어 줘.)' : t.trim(), '');
+    }
+    parts.push('===== 아래 두 파일은 참고용이야. 수정하지 마. =====', '');
+    for (const f of REFS) {
+      const t = await getText(f);
+      parts.push('===== [' + f + '] =====', t === null ? '(불러오지 못함)' : t.trim(), '');
+    }
+    return parts.join('\n');
+  }
+
+  async function writeClipboard(promise) {
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': promise.then(t => new Blob([t], { type: 'text/plain' })) })]);
+      return await promise;
+    }
+    const t = await promise;
+    await navigator.clipboard.writeText(t);
+    return t;
+  }
+
+  $('copyAll').addEventListener('click', async () => {
+    if (!me) return;
+    const st = $('copyStatus'), ok = $('copyOk'), fb = $('fallback');
+    st.className = 'status'; st.textContent = '내용을 모으는 중이에요... (몇 초 걸려요)'; ok.style.display = 'none'; fb.style.display = 'none';
+    const p = buildAll();
+    try {
+      const text = await writeClipboard(p);
+      st.textContent = '';
+      ok.style.display = 'block';
+      ok.innerHTML = '<b>복사 완료!</b> 이제 <a href="https://claude.ai/new" target="_blank">Claude 새 대화</a>에 붙여넣기(Ctrl+V / Cmd+V) 하고 보내세요. <span style="color:var(--muted)">(' + Math.round(text.length / 1000) + 'K자)</span>';
+    } catch (e) {
+      try {
+        const text = await p;
+        fb.value = text; fb.style.display = 'block';
+        st.className = 'status err';
+        st.textContent = '자동 복사가 막혔어요. 아래 상자를 클릭하고 전체 선택(Ctrl+A / Cmd+A) → 복사(Ctrl+C / Cmd+C) 하세요.';
+        fb.focus(); fb.select();
+      } catch (e2) {
+        st.className = 'status err';
+        st.textContent = '불러오지 못했어요: ' + e2.message + ' · 위의 "직접 복사하는 방법"을 따라 해 주세요.';
+      }
+    }
+  });
+
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-copy]');
+    if (!b) return;
+    let text = '';
+    if (b.dataset.copy === 'task') text = $('taskText').textContent;
+    if (b.dataset.copy === 'branch') text = $('branchHint').textContent;
+    if (!me) { alert('먼저 위에서 이름을 골라 주세요.'); return; }
+    try { await navigator.clipboard.writeText(text); const o = b.textContent; b.textContent = '복사됨'; setTimeout(() => b.textContent = o, 1500); }
+    catch { prompt('아래 글자를 복사하세요', text); }
+  });
+</script>
+</body>
+</html>
